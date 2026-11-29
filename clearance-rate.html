@@ -242,7 +242,7 @@ function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");set
 const getP=(p)=>p.split(".").reduce((o,k)=>o[k],S);
 function setP(p,v){const ks=p.split(".");const l=ks.pop();ks.reduce((o,k)=>o[k],S)[l]=v;}
 const f1=n=>(Math.round(n*10)/10).toString();
-const pct=(a,b)=>b>0?(a/b*100).toFixed(1)+"%":"—";
+const pct=(a,b)=>b>0?(a/b*100).toFixed(2)+"%":"—";
 
 /* ---------- 輸入區 ---------- */
 const pctv=v=>Math.round(v*1000)/10;
