@@ -44,7 +44,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Noto Sans TC",
 .rate{font-size:28px;font-weight:700;line-height:1.1}
 .tile.ok .rate{color:var(--ok)} .tile:not(.ok) .rate{color:var(--bad)}
 .t2{display:flex;justify-content:space-between;margin-top:4px;font-size:14px}
-.t3{margin-top:2px}
+.est b{font-size:16px}
 .fap{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--head);font-size:14px}
 .fap b{font-size:18px}
 .empty{padding:30px 10px;text-align:center;color:var(--muted)}
@@ -134,9 +134,9 @@ function render(){
     h+=`<div class="card"><div class="ph"><h2>${LABEL[p]}</h2><span class="chip">${TAG[p]}</span></div>`;
     r.rows.forEach((x,i)=>{
       const ok=x.rateEst>=x.goal, done=x.need<=0;
-      h+=`<div class="tile ${ok?"ok":""}"><div class="t1"><span class="nm">${x.name}</span><span class="rate">${pct(x.cl,x.occ+x.add)}</span></div>
-      <div class="t2"><span>目標 ${Math.round(x.goal*1000)/10}%</span><span>${done?`<span class="okt">已達標</span>`:`尚須 <b class="bad">${f1(x.need)}</b> ≈ ${Math.ceil(x.need)} 件`}</span></div>
-      <div class="t3 meta">發生 ${x.occ}＋預估 ${x.add}｜破獲 ${x.cl}｜目前 ${pct(x.cl,x.occ)}</div>
+      h+=`<div class="tile ${ok?"ok":""}"><div class="t1"><span class="nm">${x.name}</span><span class="rate">${pct(x.cl,x.occ)}</span></div>
+      <div class="t2"><span class="est">加預估 <b>${pct(x.cl,x.occ+x.add)}</b></span><span>目標 ${Math.round(x.goal*1000)/10}%</span></div>
+      <div class="t2"><span class="meta">發生 ${x.occ}＋預估 ${x.add}｜破獲 ${x.cl}</span><span>${done?`<span class="okt">已達標</span>`:`尚須 <b class="bad">${f1(x.need)}</b> ≈ ${Math.ceil(x.need)} 件`}</span></div>
       ${i===0?`<div class="fap">${fap(x)}</div>`:""}</div>`;
     });
     h+=`</div>`;
