@@ -162,7 +162,7 @@ details div{margin-top:6px;line-height:1.8}
         <div class="check meta" id="bureauRate" style="background:var(--head)"></div>
       </div>
       <div class="card">
-        <h3>自訂破獲率目標 <span class="meta" style="font-weight:400">（對照用，不參與試算）</span></h3>
+        <h3>自訂破獲率目標 <span class="meta" style="font-weight:400">（月、年「全般」試算用）</span></h3>
         <div class="fields" id="fGoal"></div>
       </div>
       <div class="card">
@@ -172,7 +172,7 @@ details div{margin-top:6px;line-height:1.8}
         <details>
           <summary>參數（預估發生、緩衝、各週期目標）</summary>
           <div class="scroll" style="margin-top:8px"><table id="tblParams"></table></div>
-          <div class="meta" style="margin-top:6px">各週期的目標（%）獨立設定，不受上方「自訂破獲率目標」影響。預估發生數會加在全般發生數；緩衝加在詐欺／竊盜發生數（預設週、月 +2，年 0）。</div>
+          <div class="meta" style="margin-top:6px">月、年的「全般」目標＝「自訂破獲率目標」。預估發生數會加在全般發生數；緩衝加在詐欺／竊盜發生數（預設週、月 +2，年 0）。</div>
         </details>
       </div>
       </div>
@@ -266,11 +266,12 @@ function renderInputs(){
   const P=S.params;
   const row=(lab,arr)=>`<tr><td class="rowh">${lab}</td>${arr.join("")}</tr>`;
   const inp=(p,s)=>`<td><input type="number" step="${s||1}" data-p="params.${p}" value="${getP("params."+p)}"></td>`;
+  const dis=`<td class="meta">＝自訂目標</td>`;
   const pin=p=>`<td><input type="number" step="1" data-pct="1" data-p="params.${p}" value="${pctv(getP("params."+p))}"></td>`;
   $("tblParams").innerHTML=`<tr><th></th><th>週</th><th>月</th><th>年</th></tr>`+
     row("預估發生數",["week","month","year"].map(k=>inp("est."+k)))+
     row("詐欺/竊盜緩衝",["week","month","year"].map(k=>inp("buf."+k)))+
-    row("全般目標 %",["week","month","year"].map(k=>pin("goalG."+k)))+
+    row("全般目標 %",[pin("goalG.week"),dis,dis])+
     row("詐欺目標 %",["week","month","year"].map(k=>pin("goalF."+k)))+
     row("竊盜目標 %",["week","month","year"].map(k=>pin("goalT."+k)));
 }
@@ -291,7 +292,7 @@ document.addEventListener("click",e=>{ if(e.target.id!=="undoDay") return; e.pre
 /* ---------- 計算 ---------- */
 function calc(p){
   const c=S.cum[p], t=S.today, e=S.entry, est=S.params.est[p], buf=S.params.buf[p];
-  const goalG = S.params.goalG[p];
+  const goalG = p==="week"?S.params.goalG.week:S.bureau.goal;
   const entries=e.e1+e.e2+e.e3+e.e4+e.e5+e.e6;
   // 全般
   const occG=c.gO+t.gOcc+t.fOcc+t.oG+t.oF+t.tOcc+e.e1+e.e3+e.e5+t.mv;
