@@ -560,7 +560,14 @@ if(fs){
     try{ await withTimeout(fs.setDoc(ref,{data:JSON.stringify(S),updatedAt:ts,by:CID})); st("☁ 已同步 "+hhmm(),"ok"); }
     catch(e){ st("連不上雲端，目前只存在本機","bad"); }
   };
+  const isDef=()=>JSON.stringify(S)===JSON.stringify(clone(DEFAULTS));
+  const showRestore=()=>{ let a=document.getElementById("restorePrev"); if(a) return; const e=document.getElementById("syncState"); if(!e) return;
+    a=document.createElement("a"); a.id="restorePrev"; a.href="#"; a.className="meta"; a.style.marginLeft="10px"; a.textContent="還原被雲端蓋掉的本機資料";
+    a.onclick=ev=>{ ev.preventDefault(); try{ S=merge(clone(DEFAULTS),JSON.parse(localStorage.getItem(KEY+"-prev"))); save(); renderAll(); a.remove(); toast("已還原本機資料"); }catch(e){ toast("沒有可還原的資料"); } };
+    e.after(a); };
+  const stash=incomingData=>{ if(isDef()||JSON.stringify(S)===incomingData) return; try{ localStorage.setItem(KEY+"-prev",JSON.stringify(S)); }catch(e){} showRestore(); };
   const apply=d=>{
+    stash(d.data);
     try{ S=merge(clone(DEFAULTS),JSON.parse(d.data)); }catch(e){ return; }
     applying=true; try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} setTs(d.updatedAt||Date.now()); applying=false;
     renderAll(); st("☁ 已同步 "+hhmm(),"ok");
@@ -582,9 +589,15 @@ if(fs){
     if(first){
       first=false;
       if(!snap.exists()){ if(!getTs()) setTs(Date.now()); push(); return; }
-      const d=snap.data();
-      if((d.updatedAt||0)>getTs()) apply(d);
-      else if((d.updatedAt||0)<getTs()) push();
+      const d=snap.data(), lt=getTs();
+      if(d.data===JSON.stringify(S)){ setTs(Math.max(lt,d.updatedAt||0)); st("☁ 已同步 "+hhmm(),"ok"); return; }
+      if(lt===0&&!isDef()){   // 這台有資料、但從沒同步過（舊版存的）：不可默默被雲端蓋掉
+        const mine=confirm("雲端已有一份資料，和這台瀏覽器裡的不同。\n\n按「確定」：用這台的資料，覆蓋雲端。\n按「取消」：改用雲端的資料（這台的會先備份，可按左下角「還原」找回）。");
+        if(mine){ setTs(Date.now()); push(); } else apply(d);
+        return;
+      }
+      if((d.updatedAt||0)>lt) apply(d);
+      else if((d.updatedAt||0)<lt) push();
       else st("☁ 已同步 "+hhmm(),"ok");
       return;
     }
