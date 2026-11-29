@@ -48,7 +48,7 @@ button.danger{color:var(--danger)}
 button.small{padding:3px 9px;font-size:13px}
 input{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);min-width:0}
 input:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
-input[type=number]{width:100%;text-align:right}
+input[type=number]{width:100%;text-align:center}
 #tblCum input{min-width:82px;padding:6px 8px}
 #tblCum th,#tblCum td{padding:4px 6px}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px}
@@ -160,7 +160,6 @@ details div{margin-top:6px;line-height:1.8}
       <div class="card">
         <h3>自訂破獲率目標</h3>
         <div class="fields" id="fGoal"></div>
-        <div class="check meta" id="goalNote" style="background:var(--head)"></div>
       </div>
       <div class="card">
         <div class="sub" style="margin-top:0">輸入數核對</div>
@@ -322,7 +321,6 @@ function renderResults(){
   // 局破獲率 / 核對
   $("bureauRate").innerHTML=`局破獲率：<b>${pct(S.bureau.cl,S.bureau.occ)}</b>`;
   const bRate=S.bureau.occ>0?S.bureau.cl/S.bureau.occ:null, gap=bRate==null?null:(bRate-S.bureau.goal)*100;
-  $("goalNote").innerHTML=`目標 <b>${Math.round(S.bureau.goal*1000)/10}%</b>，用於月、年「全般」的預計輸入數`+(gap==null?"":`　｜　對照局破獲率 ${gap>=0?"高於":"低於"}目標 <b>${Math.abs(gap).toFixed(1)}</b> 個百分點`);
   const total=S.entry.e1+S.entry.e2+S.entry.e3+S.entry.e4+S.entry.e5+S.entry.e6+S.check.k16;
   const forms=S.check.last-S.check.first+1;
   const same=total===forms;
