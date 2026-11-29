@@ -196,7 +196,7 @@ details table{color:var(--ink);line-height:1.4}
       <button id="btnJson">備份 JSON</button>
       <label class="btn">還原 JSON<input type="file" id="fileJson" accept=".json" hidden></label>
       <span class="sp"></span>
-      <span class="meta">資料存於本機瀏覽器</span>
+      <span class="meta" id="syncState">資料存於本機瀏覽器</span>
     </div>
   </div>
 </div>
@@ -538,6 +538,60 @@ renderAll();
   });
   sync();
 })();
+</script>
+<script type="module">
+/* ---------- 雲端同步（Firebase Firestore，單一文件 sgy/clearance） ---------- */
+const CFG={apiKey:"AIzaSyCDU0fmfF6jUHMuzlTl5YzFZ0clvEjsth4",authDomain:"clearance-rate.firebaseapp.com",projectId:"clearance-rate",storageBucket:"clearance-rate.firebasestorage.app",messagingSenderId:"992680368557",appId:"1:992680368557:web:e2c60dfe77595f8f0ca924"};
+const V="10.14.1", TSK=KEY+"-ts", CID=Math.random().toString(36).slice(2);
+const st=(t,cls)=>{const e=document.getElementById("syncState"); if(e){e.textContent=t; e.className="meta"+(cls?" "+cls:"");}};
+const getTs=()=>{try{return +localStorage.getItem(TSK)||0}catch(e){return 0}};
+const setTs=t=>{try{localStorage.setItem(TSK,String(t))}catch(e){}};
+const hhmm=()=>{const d=new Date();return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
+let fs=null, ref=null, timer=null, pending=null, applying=false;
+try{
+  const [A,F]=await Promise.all([import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`)]);
+  const db=F.getFirestore(A.initializeApp(CFG));
+  ref=F.doc(db,"sgy","clearance"); fs=F;
+}catch(e){ st("雲端載入失敗，使用本機資料","bad"); }
+if(fs){
+  const withTimeout=(p,ms=12000)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error("timeout")),ms))]);
+  const push=async()=>{
+    const ts=getTs()||Date.now(); st("同步中…");
+    try{ await withTimeout(fs.setDoc(ref,{data:JSON.stringify(S),updatedAt:ts,by:CID})); st("☁ 已同步 "+hhmm(),"ok"); }
+    catch(e){ st("連不上雲端，目前只存在本機","bad"); }
+  };
+  const apply=d=>{
+    try{ S=merge(clone(DEFAULTS),JSON.parse(d.data)); }catch(e){ return; }
+    applying=true; try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} setTs(d.updatedAt||Date.now()); applying=false;
+    renderAll(); st("☁ 已同步 "+hhmm(),"ok");
+  };
+  const incoming=d=>{
+    if(!d||!d.data||d.by===CID||(d.updatedAt||0)<=getTs()) return;
+    const a=document.activeElement;
+    if(a&&a.tagName==="INPUT"&&a.dataset.p){ pending=d; return; }   // 正在輸入時先不蓋掉
+    apply(d);
+  };
+  document.addEventListener("focusout",()=>{ if(pending){const d=pending;pending=null;setTimeout(()=>incoming(d),0);} });
+  // 包住 save()：每次存本機後，稍等再推上雲端
+  const orig=window.save;
+  window.save=function(){ orig(); if(applying) return; setTs(Date.now()); clearTimeout(timer); st("同步中…"); timer=setTimeout(push,1500); };
+  // 開啟時：比較本機與雲端，誰新用誰
+  st("同步中…");
+  let first=true;
+  fs.onSnapshot(ref,snap=>{
+    if(first){
+      first=false;
+      if(!snap.exists()){ if(!getTs()) setTs(Date.now()); push(); return; }
+      const d=snap.data();
+      if((d.updatedAt||0)>getTs()) apply(d);
+      else if((d.updatedAt||0)<getTs()) push();
+      else st("☁ 已同步 "+hhmm(),"ok");
+      return;
+    }
+    if(snap.metadata.hasPendingWrites) return;
+    incoming(snap.data());
+  },err=>st("連不上雲端，目前只存在本機","bad"));
+}
 </script>
 </body>
 </html>
