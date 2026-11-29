@@ -80,6 +80,10 @@ select{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:7
 .step .bt button{height:40px;padding:0;font-size:22px;line-height:1;font-weight:600;border-radius:8px;touch-action:manipulation;user-select:none}
 .step .bt button.plus{background:var(--accent-soft);border-color:var(--accent-soft);color:var(--accent)}
 .step .bt button:active{transform:scale(.94)}
+.goalrow{font-size:12px;color:var(--muted)}
+.goalrow .gr{display:flex;gap:8px;align-items:center}
+.goalrow .gr input{width:110px;flex:none}
+.goalrow .gr .bt{width:120px}
 .sub{font-size:13px;color:var(--muted);margin:12px 0 6px;font-weight:600}
 .ok{color:var(--ok);font-weight:700}
 .bad{color:var(--danger);font-weight:700}
@@ -244,7 +248,7 @@ function stepField(path,label){return `<label class="step">${label}<input type="
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-st]"); if(!b) return; e.preventDefault();
   const path=b.dataset.st, inp=document.querySelector(`input[data-p="${path}"]`);
-  const v=Math.max(0,(+getP(path)||0)+(+b.dataset.d)); setP(path,v); inp.value=v; save(); renderResults();
+  const st=+b.dataset.s||1, v=Math.max(0,Math.round(((+getP(path)||0)+(+b.dataset.d)*st)*1e6)/1e6); setP(path,v); inp.value=v; save(); renderResults();
 });
 function renderInputs(){
   const cols=[["gO","全般發生"],["gC","全般破獲"],["fO","詐欺發生"],["fC","詐欺破獲"],["tO","竊盜發生"],["tC","竊盜破獲"]];
@@ -256,7 +260,7 @@ function renderInputs(){
   $("fToday").innerHTML=[["gOcc","本轄一般發生"],["fOcc","本轄詐欺發生"],["tOcc","本轄竊盜發生"],["oG","他轄一般發破"],["oF","他轄詐欺發破"],["mv","汽機車竊盜發生"]].map(([k,l])=>stepField("today."+k,l)).join("");
   $("fEntry").innerHTML=[["e1","輸入(發破)"],["e2","輸入(破獲)"],["e3","輸入(詐欺發破)"],["e4","輸入(詐欺破獲)"],["e5","輸入(竊盜發破)"],["e6","輸入(竊盜破獲)"]].map(([k,l])=>stepField("entry."+k,l)).join("");
   $("fBureau").innerHTML=numField("bureau.occ","局累計發生數")+numField("bureau.cl","局累計破獲數");
-  $("fGoal").innerHTML=numField("bureau.goal","目標（0.83＝83%）",0.01);
+  $("fGoal").innerHTML=`<div class="step goalrow"><span>目標（0.83＝83%）</span><div class="gr"><input type="number" step="0.01" inputmode="decimal" data-p="bureau.goal" value="${getP("bureau.goal")}"><span class="bt"><button type="button" data-st="bureau.goal" data-s="0.01" data-d="-1" aria-label="減 0.01">−</button><button type="button" class="plus" data-st="bureau.goal" data-s="0.01" data-d="1" aria-label="加 0.01">+</button></span></div></div>`;
   $("fCheck").innerHTML=stepField("check.first","初表")+stepField("check.last","表號末數")+stepField("check.k16","領取發生");
   const P=S.params;
   const row=(lab,arr)=>`<tr><td class="rowh">${lab}</td>${arr.join("")}</tr>`;
