@@ -258,7 +258,7 @@ function renderInputs(){
   $("fEntry").innerHTML=[["e1","輸入(發破)"],["e2","輸入(破獲)"],["e3","輸入(詐欺發破)"],["e4","輸入(詐欺破獲)"],["e5","輸入(竊盜發破)"],["e6","輸入(竊盜破獲)"]].map(([k,l])=>stepField("entry."+k,l)).join("");
   $("fBureau").innerHTML=numField("bureau.occ","局累計發生數")+numField("bureau.cl","局累計破獲數");
   $("fGoal").innerHTML=numField("bureau.goal","目標（0.83＝83%）",0.01);
-  $("fCheck").innerHTML=stepField("check.last","表號末數")+stepField("check.first","初表")+stepField("check.k16","領取發生");
+  $("fCheck").innerHTML=stepField("check.first","初表")+stepField("check.last","表號末數")+stepField("check.k16","領取發生");
   const P=S.params;
   const row=(lab,arr)=>`<tr><td class="rowh">${lab}</td>${arr.join("")}</tr>`;
   const inp=(p,s)=>`<td><input type="number" step="${s||1}" data-p="params.${p}" value="${getP("params."+p)}"></td>`;
