@@ -62,6 +62,8 @@ th{background:var(--head);font-weight:600;white-space:nowrap}
 td.num{font-variant-numeric:tabular-nums}
 td.rowh{background:var(--head);font-weight:600;white-space:nowrap}
 .scroll{overflow-x:auto}
+.stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+.stack>.card{margin-bottom:0}
 .grid2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
 .fields label{display:flex;flex-direction:column;font-size:12px;color:var(--muted);gap:3px}
@@ -149,18 +151,27 @@ details div{margin-top:6px;line-height:1.8}
           <button class="danger small" id="clearDay">清空本日數據與輸入數</button>
         </div>
       </div>
+      <div class="stack">
       <div class="card">
-        <h3>局累計與目標</h3>
+        <h3>局累計 <span class="meta" style="font-weight:400">（對照用，不參與試算）</span></h3>
         <div class="fields" id="fBureau"></div>
         <div class="check meta" id="bureauRate" style="background:var(--head)"></div>
-        <div class="sub">輸入數核對</div>
+      </div>
+      <div class="card">
+        <h3>自訂破獲率目標</h3>
+        <div class="fields" id="fGoal"></div>
+        <div class="check meta" id="goalNote" style="background:var(--head)"></div>
+      </div>
+      <div class="card">
+        <div class="sub" style="margin-top:0">輸入數核對</div>
         <div class="fields" id="fCheck"></div>
         <div class="check" id="checkBox"></div>
         <details>
           <summary>參數（預估發生、緩衝、各週期目標）</summary>
           <div class="scroll" style="margin-top:8px"><table id="tblParams"></table></div>
-          <div class="meta" style="margin-top:6px">月、年的「全般」目標＝上方「自訂破獲率目標」。預估發生數會加在全般發生數；緩衝加在詐欺／竊盜發生數（預設週、月 +2，年 0）。</div>
+          <div class="meta" style="margin-top:6px">月、年的「全般」目標＝「自訂破獲率目標」。預估發生數會加在全般發生數；緩衝加在詐欺／竊盜發生數（預設週、月 +2，年 0）。</div>
         </details>
+      </div>
       </div>
     </div>
 
@@ -245,7 +256,8 @@ function renderInputs(){
   $("tblCum").innerHTML=h;
   $("fToday").innerHTML=[["gOcc","本轄一般發生"],["fOcc","本轄詐欺發生"],["tOcc","本轄竊盜發生"],["oG","他轄一般發破"],["oF","他轄詐欺發破"],["mv","汽機車竊盜發生"]].map(([k,l])=>stepField("today."+k,l)).join("");
   $("fEntry").innerHTML=[["e1","輸入(發破)"],["e2","輸入(破獲)"],["e3","輸入(詐欺發破)"],["e4","輸入(詐欺破獲)"],["e5","輸入(竊盜發破)"],["e6","輸入(竊盜破獲)"]].map(([k,l])=>stepField("entry."+k,l)).join("");
-  $("fBureau").innerHTML=numField("bureau.occ","局累計發生數")+numField("bureau.cl","局累計破獲數")+numField("bureau.goal","自訂破獲率目標（0.83＝83%）",0.01);
+  $("fBureau").innerHTML=numField("bureau.occ","局累計發生數")+numField("bureau.cl","局累計破獲數");
+  $("fGoal").innerHTML=numField("bureau.goal","目標（0.83＝83%）",0.01);
   $("fCheck").innerHTML=numField("check.last","表號末數")+numField("check.first","初表")+numField("check.k16","領取發生");
   const P=S.params;
   const row=(lab,arr)=>`<tr><td class="rowh">${lab}</td>${arr.join("")}</tr>`;
@@ -308,7 +320,9 @@ function renderResults(){
   $("results").innerHTML=html; window._sum=summaries;
   document.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>{const i=["week","month","year"].indexOf(b.dataset.copy);copy(window._sum[i]);});
   // 局破獲率 / 核對
-  $("bureauRate").innerHTML=`局破獲率：<b>${pct(S.bureau.cl,S.bureau.occ)}</b>　目標 ${Math.round(S.bureau.goal*1000)/10}%`;
+  $("bureauRate").innerHTML=`局破獲率：<b>${pct(S.bureau.cl,S.bureau.occ)}</b>`;
+  const bRate=S.bureau.occ>0?S.bureau.cl/S.bureau.occ:null, gap=bRate==null?null:(bRate-S.bureau.goal)*100;
+  $("goalNote").innerHTML=`目標 <b>${Math.round(S.bureau.goal*1000)/10}%</b>，用於月、年「全般」的預計輸入數`+(gap==null?"":`　｜　對照局破獲率 ${gap>=0?"高於":"低於"}目標 <b>${Math.abs(gap).toFixed(1)}</b> 個百分點`);
   const total=S.entry.e1+S.entry.e2+S.entry.e3+S.entry.e4+S.entry.e5+S.entry.e6+S.check.k16;
   const forms=S.check.last-S.check.first+1;
   const same=total===forms;
