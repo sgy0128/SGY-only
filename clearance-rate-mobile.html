@@ -45,6 +45,15 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 "Noto Sans TC",
 .tile.ok .rate{color:var(--ok)} .tile:not(.ok) .rate{color:var(--bad)}
 .t2{display:flex;justify-content:space-between;margin-top:4px;font-size:14px}
 .est b{font-size:16px}
+.sub{font-size:13px;color:var(--muted);font-weight:600;margin:6px 0}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}
+.g3 div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;text-align:center}
+.g3 b{display:block;font-size:24px;line-height:1.2}
+.tb{width:100%;border-collapse:collapse;text-align:center}
+.tb th,.tb td{border:1px solid var(--line);padding:7px 6px}
+.tb th{background:var(--head);font-weight:600;color:var(--muted);font-size:13px}
+.tb td{font-size:18px;font-weight:600}.tb td:first-child{font-size:14px;color:var(--muted);font-weight:600;background:var(--head)}
+.tb .tot td{background:var(--head)}
 .fap{margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--head);font-size:14px}
 .fap b{font-size:18px}
 .empty{padding:30px 10px;text-align:center;color:var(--muted)}
@@ -141,6 +150,17 @@ function render(){
     });
     h+=`</div>`;
   });
+  const t=S.today, e=S.entry;
+  h+=`<div class="card"><div class="ph"><h2>今日數據</h2></div>
+    <div class="sub">各項發生</div>
+    <div class="g3"><div><span class="meta">一般</span><b>${t.gOcc}</b></div><div><span class="meta">詐欺</span><b>${t.fOcc}</b></div><div><span class="meta">竊盜</span><b>${t.tOcc}</b></div></div>
+    <div class="sub">輸入數</div>
+    <table class="tb"><tr><th></th><th>發破</th><th>破獲</th></tr>
+    <tr><td>一般</td><td>${e.e1}</td><td>${e.e2}</td></tr>
+    <tr><td>詐欺</td><td>${e.e3}</td><td>${e.e4}</td></tr>
+    <tr><td>竊盜</td><td>${e.e5}</td><td>${e.e6}</td></tr>
+    <tr class="tot"><td>合計</td><td>${e.e1+e.e3+e.e5}</td><td>${e.e2+e.e4+e.e6}</td></tr></table>
+    <div class="fap" style="margin-top:8px">今日輸入數總計 <b>${e.e1+e.e2+e.e3+e.e4+e.e5+e.e6}</b> <span class="meta">（發破 ${e.e1+e.e3+e.e5} ＋ 破獲 ${e.e2+e.e4+e.e6}）</span></div></div>`;
   $("app").innerHTML=h;
   if(updatedAt){const d=new Date(updatedAt);$("dataTime").textContent=`資料更新：${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;}
 }

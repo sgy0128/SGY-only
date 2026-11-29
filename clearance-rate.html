@@ -153,6 +153,7 @@ details table{color:var(--ink);line-height:1.4}
         <div class="fields six" id="fToday"></div>
         <div class="sub">輸入數（今日已輸入）</div>
         <div class="fields six" id="fEntry"></div>
+        <div class="check" id="entryTotal" style="margin-top:10px;background:var(--head)"></div>
         <div class="toolbar" style="margin-top:12px">
           <button class="small" id="clearDay">清空本日數據與輸入數</button>
         </div>
@@ -351,6 +352,8 @@ function renderResults(){
   document.querySelectorAll("#results details").forEach(d=>{ if(openK.has(d.dataset.k)) d.open=true; });
   document.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>{const i=["week","month","year"].indexOf(b.dataset.copy);copy(window._sum[i]);});
   // 局破獲率 / 核對
+  {const e=S.entry, fp=e.e1+e.e3+e.e5, po=e.e2+e.e4+e.e6;
+   $("entryTotal").innerHTML=`今日輸入數總計：<b style="font-size:18px">${fp+po}</b>　<span class="meta">（發破 ${fp} ＋ 破獲 ${po}）</span>`;}
   $("bureauRate").innerHTML=`局破獲率：<b>${pct(S.bureau.cl,S.bureau.occ)}</b>`;
   const bRate=S.bureau.occ>0?S.bureau.cl/S.bureau.occ:null, gap=bRate==null?null:(bRate-S.bureau.goal)*100;
   const total=S.entry.e1+S.entry.e2+S.entry.e3+S.entry.e4+S.entry.e5+S.entry.e6+S.check.k16;
