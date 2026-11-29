@@ -104,7 +104,7 @@ details div{margin-top:6px;line-height:1.8}
 .chipbtn b{font-weight:600}.chipbtn span{color:var(--accent);font-family:ui-monospace,Menlo,monospace;font-size:13px}
 .edit-row{display:grid;grid-template-columns:140px 140px 1fr auto;gap:6px;margin-bottom:6px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:9px 18px;border-radius:8px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
-.toast.show{opacity:.95}
+.toast.show{opacity:.95;pointer-events:auto}
 @media(max-width:860px){.grid2{grid-template-columns:1fr}.topbar h1{font-size:17px;padding-left:90px}.edit-row{grid-template-columns:1fr 1fr}}
 </style>
 </head>
@@ -152,7 +152,7 @@ details div{margin-top:6px;line-height:1.8}
         <div class="sub">輸入數（今日已輸入）</div>
         <div class="fields six" id="fEntry"></div>
         <div class="toolbar" style="margin-top:12px">
-          <button class="danger small" id="clearDay">清空本日數據與輸入數</button>
+          <button class="small" id="clearDay">清空本日數據與輸入數</button>
         </div>
       </div>
       <div class="stack">
@@ -162,7 +162,7 @@ details div{margin-top:6px;line-height:1.8}
         <div class="check meta" id="bureauRate" style="background:var(--head)"></div>
       </div>
       <div class="card">
-        <h3>自訂破獲率目標</h3>
+        <h3>自訂破獲率目標 <span class="meta" style="font-weight:400">（對照用，不參與試算）</span></h3>
         <div class="fields" id="fGoal"></div>
       </div>
       <div class="card">
@@ -172,7 +172,7 @@ details div{margin-top:6px;line-height:1.8}
         <details>
           <summary>參數（預估發生、緩衝、各週期目標）</summary>
           <div class="scroll" style="margin-top:8px"><table id="tblParams"></table></div>
-          <div class="meta" style="margin-top:6px">月、年的「全般」目標＝「自訂破獲率目標」。預估發生數會加在全般發生數；緩衝加在詐欺／竊盜發生數（預設週、月 +2，年 0）。</div>
+          <div class="meta" style="margin-top:6px">各週期的目標（%）獨立設定，不受上方「自訂破獲率目標」影響。預估發生數會加在全般發生數；緩衝加在詐欺／竊盜發生數（預設週、月 +2，年 0）。</div>
         </details>
       </div>
       </div>
@@ -212,7 +212,7 @@ const DEFAULTS = {
   params:{
     est:{week:10,month:10,year:10},
     buf:{week:2,month:2,year:0},
-    goalG:{week:0.8},
+    goalG:{week:0.8,month:0.83,year:0.83},
     goalF:{week:0.8,month:0.8,year:0.8},
     goalT:{week:0.8,month:0.8,year:0.9}
   },
@@ -229,7 +229,7 @@ const DEFAULTS = {
 const clone = o => JSON.parse(JSON.stringify(o));
 let S = load();
 function load(){
-  try{ const t=localStorage.getItem(KEY); if(t){ const d=JSON.parse(t); return merge(clone(DEFAULTS),d);} }catch(e){}
+  try{ const t=localStorage.getItem(KEY); if(t){ const d=JSON.parse(t); const r=merge(clone(DEFAULTS),d); const gg=d.params&&d.params.goalG||{}; if(gg.month==null) r.params.goalG.month=r.bureau.goal; if(gg.year==null) r.params.goalG.year=r.bureau.goal; return r;} }catch(e){}
   return clone(DEFAULTS);
 }
 function merge(b,o){ for(const k in o){ if(o[k]&&typeof o[k]==="object"&&!Array.isArray(o[k])&&b[k]&&typeof b[k]==="object") merge(b[k],o[k]); else b[k]=o[k]; } return b; }
@@ -243,12 +243,13 @@ const f1=n=>(Math.round(n*10)/10).toString();
 const pct=(a,b)=>b>0?(a/b*100).toFixed(1)+"%":"—";
 
 /* ---------- 輸入區 ---------- */
+const pctv=v=>Math.round(v*1000)/10;
 function numField(path,label,step){return `<label>${label}<input type="number" step="${step||1}" data-p="${path}" value="${getP(path)}"></label>`;}
 function stepField(path,label){return `<label class="step">${label}<input type="number" inputmode="numeric" data-p="${path}" value="${getP(path)}"><span class="bt"><button type="button" data-st="${path}" data-d="-1" aria-label="減一">−</button><button type="button" class="plus" data-st="${path}" data-d="1" aria-label="加一">+</button></span></label>`;}
 document.addEventListener("click",e=>{
   const b=e.target.closest("[data-st]"); if(!b) return; e.preventDefault();
   const path=b.dataset.st, inp=document.querySelector(`input[data-p="${path}"]`);
-  const st=+b.dataset.s||1, v=Math.max(0,Math.round(((+getP(path)||0)+(+b.dataset.d)*st)*1e6)/1e6); setP(path,v); inp.value=v; save(); renderResults();
+  const st=+b.dataset.s||1, v=Math.max(0,Math.round(((+getP(path)||0)+(+b.dataset.d)*st)*1e6)/1e6); setP(path,v); inp.value=inp.dataset.pct?pctv(v):v; save(); renderResults();
 });
 function renderInputs(){
   const cols=[["gO","全般發生"],["gC","全般破獲"],["fO","詐欺發生"],["fC","詐欺破獲"],["tO","竊盜發生"],["tC","竊盜破獲"]];
@@ -260,30 +261,37 @@ function renderInputs(){
   $("fToday").innerHTML=[["gOcc","本轄一般發生"],["fOcc","本轄詐欺發生"],["tOcc","本轄竊盜發生"],["oG","他轄一般發破"],["oF","他轄詐欺發破"],["mv","汽機車竊盜發生"]].map(([k,l])=>stepField("today."+k,l)).join("");
   $("fEntry").innerHTML=[["e1","輸入(發破)"],["e2","輸入(破獲)"],["e3","輸入(詐欺發破)"],["e4","輸入(詐欺破獲)"],["e5","輸入(竊盜發破)"],["e6","輸入(竊盜破獲)"]].map(([k,l])=>stepField("entry."+k,l)).join("");
   $("fBureau").innerHTML=numField("bureau.occ","局累計發生數")+numField("bureau.cl","局累計破獲數");
-  $("fGoal").innerHTML=`<div class="step goalrow"><span>目標（0.83＝83%）</span><div class="gr"><input type="number" step="0.01" inputmode="decimal" data-p="bureau.goal" value="${getP("bureau.goal")}"><span class="bt"><button type="button" data-st="bureau.goal" data-s="0.01" data-d="-1" aria-label="減 0.01">−</button><button type="button" class="plus" data-st="bureau.goal" data-s="0.01" data-d="1" aria-label="加 0.01">+</button></span></div></div>`;
+  $("fGoal").innerHTML=`<div class="step goalrow"><span>目標（%）</span><div class="gr"><input type="number" step="1" inputmode="decimal" data-pct="1" data-p="bureau.goal" value="${pctv(S.bureau.goal)}"><span class="bt"><button type="button" data-st="bureau.goal" data-s="0.01" data-d="-1" aria-label="減 0.01">−</button><button type="button" class="plus" data-st="bureau.goal" data-s="0.01" data-d="1" aria-label="加 0.01">+</button></span></div></div>`;
   $("fCheck").innerHTML=stepField("check.first","初表")+stepField("check.last","表號末數")+stepField("check.k16","領取發生");
   const P=S.params;
   const row=(lab,arr)=>`<tr><td class="rowh">${lab}</td>${arr.join("")}</tr>`;
   const inp=(p,s)=>`<td><input type="number" step="${s||1}" data-p="params.${p}" value="${getP("params."+p)}"></td>`;
-  const dis=`<td class="meta">＝自訂目標</td>`;
+  const pin=p=>`<td><input type="number" step="1" data-pct="1" data-p="params.${p}" value="${pctv(getP("params."+p))}"></td>`;
   $("tblParams").innerHTML=`<tr><th></th><th>週</th><th>月</th><th>年</th></tr>`+
     row("預估發生數",["week","month","year"].map(k=>inp("est."+k)))+
     row("詐欺/竊盜緩衝",["week","month","year"].map(k=>inp("buf."+k)))+
-    row("全般目標",[inp("goalG.week",0.01),dis,dis])+
-    row("詐欺目標",["week","month","year"].map(k=>inp("goalF."+k,0.01)))+
-    row("竊盜目標",["week","month","year"].map(k=>inp("goalT."+k,0.01)));
+    row("全般目標 %",["week","month","year"].map(k=>pin("goalG."+k)))+
+    row("詐欺目標 %",["week","month","year"].map(k=>pin("goalF."+k)))+
+    row("竊盜目標 %",["week","month","year"].map(k=>pin("goalT."+k)));
 }
 document.addEventListener("input",e=>{
   const p=e.target.dataset&&e.target.dataset.p; if(!p) return;
-  const v=e.target.value===""?0:+e.target.value; setP(p,isNaN(v)?0:v); save(); renderResults();
+  let v=e.target.value===""?0:+e.target.value; if(e.target.dataset.pct) v=v/100; setP(p,isNaN(v)?0:v); save(); renderResults();
 });
-$("clearDay").onclick=()=>{ if(!confirm("清空本日數據與輸入數？（累計數與目標保留）"))return;
-  Object.keys(S.today).forEach(k=>S.today[k]=0); Object.keys(S.entry).forEach(k=>S.entry[k]=0); S.check.k16=0; S.check.first=S.check.last+1; save(); renderInputs(); renderResults(); };
+let UNDO=null;
+$("clearDay").onclick=()=>{
+  UNDO=JSON.stringify({today:S.today,entry:S.entry,check:S.check});
+  Object.keys(S.today).forEach(k=>S.today[k]=0); Object.keys(S.entry).forEach(k=>S.entry[k]=0); S.check.k16=0; S.check.first=S.check.last+1; save(); renderInputs(); renderResults();
+  const t=$("toast"); t.innerHTML='已歸零（累計與目標保留）　<a href="#" id="undoDay" style="color:inherit;font-weight:700;text-decoration:underline">復原</a>'; t.classList.add("show");
+  clearTimeout(window._ut); window._ut=setTimeout(()=>{t.classList.remove("show");UNDO=null},6000);
+};
+document.addEventListener("click",e=>{ if(e.target.id!=="undoDay") return; e.preventDefault(); if(!UNDO) return;
+  const d=JSON.parse(UNDO); Object.assign(S.today,d.today); Object.assign(S.entry,d.entry); Object.assign(S.check,d.check); UNDO=null; save(); renderInputs(); renderResults(); $("toast").classList.remove("show"); toast("已復原"); });
 
 /* ---------- 計算 ---------- */
 function calc(p){
   const c=S.cum[p], t=S.today, e=S.entry, est=S.params.est[p], buf=S.params.buf[p];
-  const goalG = p==="week"?S.params.goalG.week:S.bureau.goal;
+  const goalG = S.params.goalG[p];
   const entries=e.e1+e.e2+e.e3+e.e4+e.e5+e.e6;
   // 全般
   const occG=c.gO+t.gOcc+t.fOcc+t.oG+t.oF+t.tOcc+e.e1+e.e3+e.e5+t.mv;
