@@ -94,6 +94,7 @@ td.okbg{background:var(--ok-soft)}td.badbg{background:var(--danger-soft)}
 details{margin-top:10px;font-size:13px;color:var(--muted)}
 details summary{cursor:pointer}
 details div{margin-top:6px;line-height:1.8}
+details table{color:var(--ink);line-height:1.4}
 .check{padding:8px 12px;border-radius:8px;font-size:14px;margin-top:10px}
 .check.good{background:var(--ok-soft);color:var(--ok)}.check.diff{background:var(--danger-soft);color:var(--danger)}
 .phr-group{margin-bottom:14px}
@@ -312,7 +313,22 @@ function calc(p){
   };
 }
 const LABEL={week:"本週",month:"本月",year:"本年"};
+function fapPanel(x){
+  const base=x.occ+x.add;
+  if(x.goal>=1) return "目標 100% 時，發破無法拉近差距（每件發破的發生與破獲各 +1，比率不會到 100%）。";
+  if(x.need<=0) return `<span class="ok">已達標</span>，不需再輸入發破。`;
+  let n=Math.ceil(x.need/(1-x.goal)-1e-9); while((x.cl+n)/(base+n)<x.goal) n++;
+  const after=(x.cl+n)/(base+n), g=Math.round(x.goal*1000)/10;
+  return `<div class="scroll"><table>
+    <tr><th></th><th>發生<br><span class="meta">加預估</span></th><th>破獲</th><th>破獲率</th></tr>
+    <tr><td class="rowh">目前</td><td class="num">${base}</td><td class="num">${x.cl}</td><td class="num">${pct(x.cl,base)}</td></tr>
+    <tr><td class="rowh">需輸入發破</td><td class="num">＋${n}</td><td class="num">＋${n}</td><td class="num"><b class="bad">${n} 件</b></td></tr>
+    <tr><td class="rowh">輸入後</td><td class="num">${base+n}</td><td class="num">${x.cl+n}</td><td class="num okbg"><b>${(after*100).toFixed(2)}%</b></td></tr>
+    <tr><td class="rowh">目標</td><td class="num">—</td><td class="num">—</td><td class="num">${g}%</td></tr></table></div>
+    <span class="meta">每件發破＝發生＋1、破獲＋1。算法：(目標×(發生＋預估) − 目前破獲) ÷ (1 − 目標)，無條件進位。若只補「破獲」（發生不增加）則為上表的尚須輸入數。</span>`;
+}
 function renderResults(){
+  const openK=new Set([...document.querySelectorAll("#results details[open]")].map(d=>d.dataset.k));
   let html="";
   const summaries=[];
   ["week","month","year"].forEach(p=>{
@@ -327,10 +343,12 @@ function renderResults(){
       });
     html+=`<div class="card"><div class="period-head"><h3>${LABEL[p]}</h3><span class="chip">${p==="week"?"週":p==="month"?"月":"年"}累計</span><span class="sp" style="flex:1"></span><button class="small" data-copy="${p}">複製摘要</button></div>
       <div class="scroll"><table>${h}</table></div>
-      <details><summary>全般明細</summary><div>發生：${r.detG.occ}<br>破獲：${r.detG.cl}</div></details></div>`;
+      <details data-k="d${p}"><summary>全般明細</summary><div>發生：${r.detG.occ}<br>破獲：${r.detG.cl}</div></details>
+      <details data-k="f${p}"><summary>全般要幾件「發破」才達標</summary><div>${fapPanel(r.rows[0])}</div></details></div>`;
     summaries.push(`${LABEL[p]}：`+r.rows.map(x=>`${x.name} ${pct(x.cl,x.occ+x.add)}(現${pct(x.cl,x.occ)}，尚須${x.need<=0?"已達標":Math.ceil(x.need)+"件"})`).join("；"));
   });
   $("results").innerHTML=html; window._sum=summaries;
+  document.querySelectorAll("#results details").forEach(d=>{ if(openK.has(d.dataset.k)) d.open=true; });
   document.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>{const i=["week","month","year"].indexOf(b.dataset.copy);copy(window._sum[i]);});
   // 局破獲率 / 核對
   $("bureauRate").innerHTML=`局破獲率：<b>${pct(S.bureau.cl,S.bureau.occ)}</b>`;
