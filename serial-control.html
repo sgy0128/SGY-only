@@ -56,6 +56,10 @@ input:focus-visible,button:focus-visible,select:focus-visible,.chk:focus-visible
 .monthbox{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .monthbox input{width:70px;text-align:center}
 .monthbox select{width:76px}
+.mnav{display:inline-grid;grid-template-columns:1fr 1fr;gap:4px}
+.mnav button{width:46px;height:40px;padding:0;font-size:17px;line-height:1;border-radius:8px;touch-action:manipulation;user-select:none}
+.mnav button:first-child{background:var(--accent-soft);border-color:var(--accent-soft);color:var(--accent)}
+.mnav button:active{transform:scale(.94)}
 .big-title{font-size:18px;font-weight:700}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{padding:3px 10px;border-radius:999px;border:1px solid var(--line-strong);background:var(--panel);font-size:12.5px;cursor:pointer;color:var(--ink)}
@@ -133,12 +137,11 @@ dialog ul{padding-left:18px;margin:8px 0}
   <div class="panel noprint">
     <div class="row">
       <div class="monthbox">
-        <button id="prevM" title="上一個月">‹</button>
+        <span class="mnav"><button id="nextM" title="下一個月" aria-label="下一個月">▲</button><button id="prevM" title="上一個月" aria-label="上一個月">▼</button></span>
         <label>民國</label><input type="number" id="yr" min="1" max="999">
         <label>年</label>
         <select id="mo"></select>
         <label>月</label>
-        <button id="nextM" title="下一個月">›</button>
         <button id="todayM">本月</button>
       </div>
       <div class="chips" id="chips"></div>
