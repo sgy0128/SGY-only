@@ -496,7 +496,7 @@
         h += c.name === "文號" && v ? '<td data-doc="' + c.L + '">' + docInner(v) + "</td>" : '<td class="vw" title="' + esc(v) + '">' + esc(v) + "</td>"; return;
       }
       const lock = jc && c.L === jc.L && !unlock;
-      h += '<td><input type="text" data-c="' + c.L + '" value="' + esc(r[c.L] || "") + '" spellcheck="false" autocomplete="off"' + (c.name === "承辦人" ? ' list="dlWho"' : c.kind === "text" && document.getElementById ? ' list="dl' + c.L + '"' : "") + (lock ? ' readonly class="lock" title="已鎖住，勾選上方「要修改管轄」才能改"' : "") + (c.kind === "date" ? ' placeholder="yyyy/mm/dd" style="width:8.5em"' : c.kind === "num" ? ' inputmode="numeric" style="width:9em"' : c.name === "E化案號" ? ' style="width:12em"' : c.name === "逾期提醒" ? ' style="width:6.5em"' : "") + "></td>";
+      h += '<td><input type="text" data-c="' + c.L + '" value="' + esc(r[c.L] || "") + '" spellcheck="false" autocomplete="off"' + (c.name === "承辦人" ? ' list="dlWho"' : c.kind === "text" && document.getElementById ? ' list="dl' + c.L + '"' : "") + (lock ? ' readonly class="lock" title="已鎖住，勾選上方「要修改管轄」才能改"' : "") + (c.kind === "date" ? ' placeholder="yyyy/mm/dd" style="width:8.5em"' : c.kind === "num" ? ' inputmode="numeric" style="width:9em"' : c.name === "E化案號" ? ' style="width:12em"' : c.name === "逾期提醒" ? ' style="width:6.5em;text-align:center"' : "") + "></td>";
     });
     return h + '<td class="x"><button type="button" class="mv up" title="上移一列">▲</button><button type="button" class="mv dn" title="下移一列">▼</button>' + (ed ? '<button type="button" class="done" title="改好了（Enter 也可以）">完成</button>' : '<button type="button" class="edr" title="修改這一列">✎ 修改</button>') + '<button type="button" class="del" title="刪除這一列">×</button></td></tr>';
   }
