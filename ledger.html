@@ -454,7 +454,7 @@
     const shown = e.cols.filter((c) => c.show);
     const jc = e.cols.find((c) => c.name === "管轄");
     let h = '<div class="pane ' + e.type + '"><div class="row" style="margin-bottom:6px"><span class="kind ' + e.type + '">' + kindLabel(e) + "</span><b>" + esc(e.name) + "</b><span class=\"hint\" style=\"margin:0\">共 " + e.recs.length + " 筆</span></div>" +
-      '<div class="row"><button type="button" id="addBtn" class="primary">＋ 新增一列</button><button type="button" id="autoBtn" title="先依陳報日期由舊到新，同一天再依番號、承辦人排（可按「復原上一步」還原）">⇅ 自動排列</button><input id="q" type="text" placeholder="搜尋（承辦人、案號、文號…）" value="' + esc(query) + '" style="width:220px">';
+      '<div class="row"><button type="button" id="addBtn" class="primary">＋ 新增一列</button><button type="button" id="autoBtn" title="同番號的放在一起，番號內再依陳報日期由舊到新排（可按「復原上一步」還原）">⇅ 自動排列</button><input id="q" type="text" placeholder="搜尋（承辦人、案號、文號…）" value="' + esc(query) + '" style="width:220px">';
     if (jc) h += '<label class="chk" style="margin-left:8px"><input type="checkbox" id="unlock"' + (unlock ? " checked" : "") + '>要修改「管轄」時才勾選（預設鎖住，避免誤改）</label>';
     h += "</div>";
     h += '<div class="tw"><table><thead><tr><th>#</th>' + shown.map((c) => "<th>" + esc(c.name || c.L + " 欄") + "</th>").join("") + "<th></th></tr></thead><tbody id=\"tb\"></tbody></table></div>";
@@ -602,11 +602,11 @@
     const team = (r) => (cT && cT.kind !== "formula" ? String(r[cT.L] || "").trim() : "") || rosterTeam[who(r)] || "";
     const cmp = (x, y) => (x === y ? 0 : x < y ? -1 : 1);
     const keyed = e.recs.map((r, i) => ({ r, i, d: dt(r), b: bn(r, i), t: team(r), w: who(r) }));
-    /* 先依陳報日期（舊→新）→ 番號 → 承辦人（同番號的案子會排在一起）；沒有番號欄的分頁改用小隊 */
-    keyed.sort((a, b) => cmp(a.d, b.d) || cmp(a.b, b.b) || (cB ? 0 : rank(teamOrder, a.t) - rank(teamOrder, b.t) || a.t.localeCompare(b.t, "zh-TW")) || rank(roster, a.w) - rank(roster, b.w) || a.w.localeCompare(b.w, "zh-TW") || a.i - b.i);
+    /* 同番號的放在一起，番號內再依陳報日期（舊→新）；沒有番號欄的分頁改用小隊分組 */
+    keyed.sort((a, b) => (cB ? cmp(a.b, b.b) : rank(teamOrder, a.t) - rank(teamOrder, b.t) || a.t.localeCompare(b.t, "zh-TW")) || cmp(a.d, b.d) || rank(roster, a.w) - rank(roster, b.w) || a.w.localeCompare(b.w, "zh-TW") || a.i - b.i);
     if (keyed.every((k, j) => k.i === j)) { toast("已經是這個順序了"); return; }
     pushUndo(snap()); e.recs = keyed.map((k) => k.r); newMark = new Set(); editIdx = -1; lastMark = null;
-    renderAll(); saveDraft(); toast("已依陳報日期、番號排好（可按「復原上一步」還原）");
+    renderAll(); saveDraft(); toast("已依番號分組、組內依陳報日期排好（可按「復原上一步」還原）");
   }
   let dragFrom = -1;
   const clearDrop = () => document.querySelectorAll("#tb tr.drop-above, #tb tr.drop-below, #tb tr.dragging").forEach((t) => t.classList.remove("drop-above", "drop-below", "dragging"));
