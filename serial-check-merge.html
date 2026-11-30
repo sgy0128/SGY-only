@@ -72,6 +72,9 @@
   #msg.show { display: block; }
   #msg.err { background: var(--miss-bg); color: var(--miss); }
   .hint { color: var(--muted); font-size: .82rem; }
+  #flist li.skip { opacity: .55; }
+  #flist li input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); flex: none; }
+  .fbox input[type=text] { width: 16em; }
   .scbox { margin-top: 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 8px; }
   .scbox .row { align-items: flex-end; }
   .chip { overflow: hidden; }
@@ -123,6 +126,7 @@
       <label>顯示位數（留空自動）<input id="pad" type="number" min="1" max="12" placeholder="自動"></label>
       <label>從檔名取流水號
         <select id="mode">
+          <option value="only">整個檔名只有數字（其他檔案一律忽略）</option>
           <option value="first">第一組數字</option>
           <option value="last">最後一組數字</option>
           <option value="custom">自訂規則（正規表示式）</option>
@@ -140,6 +144,20 @@
         </label>
       </div>
       <p class="hint" id="scHint"></p>
+    </div>
+    <div class="scbox fbox">
+      <div class="row">
+        <label>只納入檔名含有（留空＝不限；多個用空格分隔）<input id="inc" type="text" placeholder="例如：合約" spellcheck="false"></label>
+        <label>排除檔名含有（多個用空格分隔）<input id="exc" type="text" placeholder="例如：副本 複製 舊 backup" spellcheck="false"></label>
+        <label>同一流水號有多個檔案時
+          <select id="dup">
+            <option value="new">只用最新修改的</option>
+            <option value="big">只用檔案最大的</option>
+            <option value="all">全部都合併</option>
+          </select>
+        </label>
+      </div>
+      <p class="hint">篩選會比對「檔名或所在資料夾名稱」。載入後可在第 3 步的清單用勾選框手動決定要不要採用。檔名裡有日期、「(1)」之類的數字時，建議把上面的取號規則改成「自訂規則」，例如 <code>^合約_(\d+)</code>，只有符合規則的檔案才會被認得，其他會顯示「？」且不會合併。</p>
     </div>
     <p class="hint" id="exTxt"></p>
   </section>
@@ -186,7 +204,7 @@
       <label style="flex-direction:row;align-items:center;gap:6px;color:var(--fg);cursor:pointer;white-space:nowrap"><input type="checkbox" id="even" checked style="width:16px;height:16px;accent-color:var(--accent)">補足偶數頁</label>
       <button class="primary" id="go" disabled>依流水號合併並下載</button>
     </div>
-    <p class="hint">合併時只放入有檔案的號碼，依流水號由小到大排列。缺號補齊後再把新檔案拖進來，重新合併即可。</p>
+    <p class="hint">合併時只放入「有勾選採用」的檔案（同一流水號預設只留一個），依流水號由小到大排列。缺號補齊後再把新檔案拖進來，重新合併即可。</p>
     <div id="msg" role="status" style="margin-top:12px"></div>
   </section>
 </main>
@@ -210,12 +228,13 @@
   /* 設定的儲存與讀取（失敗時忽略） */
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify({ start: $("#start").value, end: $("#end").value,
-      pad: $("#pad").value, mode: $("#mode").value, rx: $("#rx").value, manual: Array.from(manual), cols: $("#cols").value, scm: $("#scMonth").value })); } catch (e) {}
+      pad: $("#pad").value, mode: $("#mode").value, rx: $("#rx").value, manual: Array.from(manual), cols: $("#cols").value, scm: $("#scMonth").value, inc: $("#inc").value, exc: $("#exc").value, dup: $("#dup").value })); } catch (e) {}
   }
   function load() {
     try { var s = JSON.parse(localStorage.getItem(KEY) || "null"); if (!s) return;
       $("#start").value = s.start; $("#end").value = s.end; $("#pad").value = s.pad;
       $("#mode").value = s.mode; $("#rx").value = s.rx; manual = new Set(s.manual || []);
+      if (s.inc !== undefined) $("#inc").value = s.inc; if (s.exc !== undefined) $("#exc").value = s.exc; if (s.dup) $("#dup").value = s.dup;
       if (s.cols) $("#cols").value = s.cols; if (s.scm && $("#scMonth").querySelector('option[value="' + s.scm + '"]')) $("#scMonth").value = s.scm; } catch (e) {}
   }
 
@@ -230,6 +249,7 @@
 
   function extract(name) {
     var base = name.replace(/\.[^.]+$/, ""), mode = $("#mode").value, m;
+    if (mode === "only") { m = base.match(/^\s*(\d+)\s*$/); return m ? parseInt(m[1], 10) : null; }
     if (mode === "first") { m = base.match(/\d+/); return m ? parseInt(m[0], 10) : null; }
     if (mode === "last") { m = base.match(/\d+/g); return m ? parseInt(m[m.length - 1], 10) : null; }
     try { m = base.match(new RegExp($("#rx").value)); } catch (e) { return null; }
@@ -272,6 +292,38 @@
     return 0;
   }
 
+  /* 決定哪些檔案要採用：篩選 → 範圍 → 手動勾選 → 同號去重 */
+  function toks(sel) { return $(sel).value.toLowerCase().split(/[\s,，、;；]+/).filter(Boolean); }
+  function plan(c) {
+    var inc = toks("#inc"), exc = toks("#exc"), dup = $("#dup").value, st = new Map(), groups = new Map(), dupS = new Set();
+    files.forEach(function (f) {
+      var p = (f.path || f.name).toLowerCase();
+      if (f.serial === null) { st.set(f.id, "none"); return; }
+      if (c && (f.serial < c.a || f.serial > c.b)) { st.set(f.id, "out"); return; }
+      if (manual.has(f.serial)) { st.set(f.id, "ticked"); return; }
+      if ((inc.length && !inc.some(function (t) { return p.indexOf(t) > -1; })) || exc.some(function (t) { return p.indexOf(t) > -1; })) { st.set(f.id, "filtered"); return; }
+      if (f.pick === false) { st.set(f.id, "off"); return; }
+      if (!groups.has(f.serial)) groups.set(f.serial, []);
+      groups.get(f.serial).push(f);
+    });
+    groups.forEach(function (g, sn) {
+      var keep = g;
+      if (g.length > 1) {
+        dupS.add(sn);
+        var forced = g.filter(function (f) { return f.pick === true; });
+        if (forced.length) keep = forced;
+        else if (dup !== "all") {
+          keep = [g.slice().sort(function (x, y) {
+            var d = dup === "big" ? (y.size - x.size || y.mtime - x.mtime) : (y.mtime - x.mtime || y.size - x.size);
+            return d || x.name.localeCompare(y.name, "zh-Hant", { numeric: true });
+          })[0]];
+        }
+      }
+      g.forEach(function (f) { st.set(f.id, keep.indexOf(f) > -1 ? "use" : "dupskip"); });
+    });
+    return { st: st, dupS: dupS };
+  }
+
   function reserial() { files.forEach(function (f) { f.serial = extract(f.name); }); }
 
   async function addFiles(list, replace, label) {
@@ -290,7 +342,7 @@
             pages = d.getPageCount();
           } catch (e1) { pages = await rasterPages(buf); raster = true; }
         }
-        files.push({ id: nextId++, name: f.name, kind: img ? "img" : "pdf", type: f.type, pages: pages, size: f.size, buf: buf, serial: extract(f.name), raster: raster });
+        files.push({ id: nextId++, name: f.name, path: f.__path || f.webkitRelativePath || f.name, mtime: f.lastModified || 0, pick: null, kind: img ? "img" : "pdf", type: f.type, pages: pages, size: f.size, buf: buf, serial: extract(f.name), raster: raster });
       } catch (e) { bad.push(f.name + "（無法讀取，可能需要開啟密碼或檔案損毀）"); }
     }
     render();
@@ -300,11 +352,12 @@
 
   /* ---------- 資料夾讀取 ---------- */
   var MEDIA = /\.(pdf|jpe?g|png)$/i;
-  async function walkDir(dir, out) {
+  async function walkDir(dir, out, prefix) {
+    prefix = prefix || "";
     for await (var ent of dir.values()) {
       try {
-        if (ent.kind === "file") { if (MEDIA.test(ent.name)) out.push(await ent.getFile()); }
-        else await walkDir(ent, out);
+        if (ent.kind === "file") { if (MEDIA.test(ent.name)) { var gf = await ent.getFile(); try { gf.__path = prefix + ent.name; } catch (e) {} out.push(gf); } }
+        else await walkDir(ent, out, prefix + ent.name + "/");
       } catch (e) { skippedN++; }
     }
   }
@@ -318,7 +371,7 @@
   }
   async function walkEntry(en, out) {
     try {
-      if (en.isFile) { if (MEDIA.test(en.name)) out.push(await entryFile(en)); }
+      if (en.isFile) { if (MEDIA.test(en.name)) { var ef = await entryFile(en); try { ef.__path = (en.fullPath || en.name).replace(/^\//, ""); } catch (e) {} out.push(ef); } }
       else if (en.isDirectory) { for (var k of await readAll(en.createReader())) await walkEntry(k, out); }
     } catch (e) { skippedN++; }
   }
@@ -353,9 +406,12 @@
       $("#missbox").className = "missbox"; $("#missbox").textContent = c && c.error ? c.error : "請輸入正確的起始號與結束號。";
       $("#go").disabled = true; renderFiles(null); return;
     }
-    var byS = new Map();
-    files.forEach(function (f) { if (f.serial !== null && f.serial >= c.a && f.serial <= c.b) {
-      byS.set(f.serial, (byS.get(f.serial) || 0) + 1); } });
+    var P = plan(c), byS = new Map(), skipN = 0;
+    files.forEach(function (f) {
+      var s0 = P.st.get(f.id);
+      if (s0 === "use") byS.set(f.serial, (byS.get(f.serial) || 0) + 1);
+      else if (s0 === "dupskip" || s0 === "filtered" || s0 === "off" || s0 === "ticked") skipN++;
+    });
 
     var html = [], missing = [], haveN = 0, tickN = 0;
     for (var n = c.a; n <= c.b; n++) {
@@ -367,7 +423,7 @@
     $("#grid").innerHTML = html.join("");
     var total = c.b - c.a + 1;
     $("#stats").innerHTML = '<span>範圍共 <b>' + total + '</b> 個</span><span>有檔案 <b>' + haveN + '</b></span>' +
-      '<span>手動勾選 <b>' + tickN + '</b></span><span>缺少 <b>' + missing.length + '</b></span>';
+      '<span>手動勾選 <b>' + tickN + '</b></span><span>缺少 <b>' + missing.length + '</b></span>' + (skipN ? '<span>未採用的檔案 <b>' + skipN + '</b></span>' : '');
     var mb = $("#missbox");
     if (!files.length) { mb.className = "missbox"; mb.textContent = "還沒有加入檔案。請在下方「加入檔案」拖入資料夾或 PDF，這裡就會列出缺少的流水號。"; }
     else if (missing.length) { mb.className = "missbox"; mb.textContent = rangeText(missing, c.pad); }
@@ -375,7 +431,7 @@
     mb.dataset.text = missing.length && files.length ? rangeText(missing, c.pad) : "";
     $("#exTxt").textContent = files.length ? "" : "例如檔名「合約_" + fmt(c.a, c.pad) + ".pdf」會被辨識為流水號 " + fmt(c.a, c.pad) + "。";
     renderFiles(c);
-    $("#go").disabled = !files.some(function (f) { return f.serial !== null && f.serial >= c.a && f.serial <= c.b; });
+    $("#go").disabled = !files.some(function (f) { return P.st.get(f.id) === "use"; });
   }
 
   function sortedFiles(c) {
@@ -388,16 +444,24 @@
   function renderFiles(c) {
     var ul = $("#flist");
     if (!files.length) { ul.innerHTML = ""; return; }
-    var count = new Map();
-    files.forEach(function (f) { if (f.serial !== null) count.set(f.serial, (count.get(f.serial) || 0) + 1); });
-    var pad = c ? c.pad : 3;
+    var P = plan(c), pad = c ? c.pad : 3;
+    function dt(t) { if (!t) return ""; var d = new Date(t), p = function (n) { return String(n).padStart(2, "0"); };
+      return d.getFullYear() + "/" + p(d.getMonth() + 1) + "/" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes()); }
     ul.innerHTML = sortedFiles(c).map(function (f) {
-      var out = c && f.serial !== null && (f.serial < c.a || f.serial > c.b);
-      var note = f.serial === null ? "找不到流水號，不會合併" : out ? "超出範圍，不會合併" : count.get(f.serial) > 1 ? "流水號重複" : "";
-      return '<li class="' + (note ? "warn" : "") + '"><span class="sn' + (f.serial === null ? " none" : "") + '">' +
-        (f.serial === null ? "？" : fmt(f.serial, pad)) + '</span><span class="nm" title="' + esc(f.name) + '">' + esc(f.name) +
+      var s0 = P.st.get(f.id), dupd = P.dupS.has(f.serial), note = "", cls = "";
+      if (s0 === "none") { note = $("#mode").value === "only" ? "檔名不是純數字，已忽略" : "找不到流水號，不會合併"; cls = "warn"; }
+      else if (s0 === "out") { note = "超出範圍，不會合併"; cls = "warn"; }
+      else if (s0 === "ticked") { note = "已手動勾選（已有），不合併"; cls = "skip"; }
+      else if (s0 === "filtered") { note = "被篩選條件排除"; cls = "skip"; }
+      else if (s0 === "off") { note = "已取消採用"; cls = "skip"; }
+      else if (s0 === "dupskip") { note = "流水號重複，未採用"; cls = "skip"; }
+      else if (s0 === "use" && dupd) { note = "流水號重複，已採用此檔"; cls = "warn"; }
+      var can = s0 === "use" || s0 === "off" || s0 === "dupskip";
+      return '<li class="' + cls + '"><input type="checkbox" data-pick="' + f.id + '"' + (s0 === "use" ? " checked" : "") + (can ? "" : " disabled") +
+        ' aria-label="採用此檔案"><span class="sn' + (f.serial === null ? " none" : "") + '">' +
+        (f.serial === null ? "？" : fmt(f.serial, pad)) + '</span><span class="nm" title="' + esc(f.path || f.name) + '">' + esc(f.path || f.name) +
         '</span>' + (note ? '<span class="note">' + note + '</span>' : "") +
-        '<span class="mt">' + (f.kind === "img" ? "圖片" : f.pages + " 頁") + ' · ' + size(f.size) + (f.raster ? ' · 加密檔' : '') + '</span>' +
+        '<span class="mt">' + (f.kind === "img" ? "圖片" : f.pages + " 頁") + ' · ' + size(f.size) + (f.mtime ? ' · ' + dt(f.mtime) : '') + (f.raster ? ' · 加密檔' : '') + '</span>' +
         '<button data-del="' + f.id + '" aria-label="移除">✕</button></li>';
     }).join("");
   }
@@ -408,6 +472,13 @@
     var n = +b.dataset.n; if (manual.has(n)) manual.delete(n); else manual.add(n);
     save(); render();
   });
+  $("#flist").addEventListener("change", function (e) {
+    var id = e.target.dataset.pick; if (!id) return;
+    var f = files.find(function (x) { return x.id === +id; }); if (!f) return;
+    f.pick = e.target.checked; render();
+  });
+  ["inc", "exc"].forEach(function (id) { $("#" + id).addEventListener("input", function () { save(); render(); }); });
+  $("#dup").addEventListener("change", function () { save(); render(); });
   $("#flist").addEventListener("click", function (e) {
     var id = e.target.dataset.del; if (!id) return;
     files = files.filter(function (f) { return f.id !== +id; }); render();
@@ -475,7 +546,7 @@
   $("#go").addEventListener("click", async function () {
     var btn = this, c = cfg(); hide();
     if (!c || c.error) return;
-    var use = sortedFiles(c).filter(function (f) { return f.serial !== null && f.serial >= c.a && f.serial <= c.b; });
+    var P = plan(c), use = sortedFiles(c).filter(function (f) { return P.st.get(f.id) === "use"; });
     try {
       btn.disabled = true; btn.textContent = "合併中…";
       var out = await PDFLib.PDFDocument.create();
