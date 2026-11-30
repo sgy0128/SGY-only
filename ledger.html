@@ -654,10 +654,10 @@
       show("已匯出「" + fileName + "」。" + (saved ? "" : "檔案在瀏覽器的「下載」資料夾，若檔名多了 (1) 請自行取代舊檔。"));
     } catch (e) { show("匯出失敗：" + (e && e.message ? e.message : e), "err"); }
   });
-  window.addEventListener("beforeunload", (ev) => { if (book && undo.length) { ev.preventDefault(); ev.returnValue = ""; } });
+  window.addEventListener("beforeunload", (ev) => { if (book && (undo.length || (cl.ok && lsGet(K_DIRTY) === "1"))) { ev.preventDefault(); ev.returnValue = ""; } });
   /* ================= 雲端同步（Firestore，內容用密碼加密後才上傳） ================= */
-  const CID = Math.random().toString(36).slice(2);
-  const cl = { at: 0, ok: false, timer: 0, mute: 0, pending: null, unsub: null };
+  const K_DIRTY = "pdf-ledger-dirty", CID = Math.random().toString(36).slice(2);
+  const cl = { edit: 0, at: 0, ok: false, timer: 0, mute: 0, pending: null, unsub: null };
   const hhmm = () => { const d = new Date(); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
   const cinfo = (t, cls) => { const e = $("#cloudInfo"); e.textContent = t; e.style.color = cls === "bad" ? "var(--danger)" : ""; };
   const apiReady = () => new Promise((res) => { if (window.__cloudLoaded) res(window.__cloudApi); else window.addEventListener("cloud-ready", () => res(window.__cloudApi), { once: true }); });
@@ -665,32 +665,37 @@
     ? "Firebase 規則不允許存取 sgy/ledger。請到 Firebase 主控台 → Firestore Database → 規則，在 match /databases/{database}/documents 裡加入：match /sgy/ledger { allow read, write: if true; }（和你另外兩份一樣），按發布。"
     : "雲端連線失敗（" + (e && e.message ? e.message : e) + "），目前只存在本機。";
   function cloudSoon() {
-    if (!book || !cl.ok || Date.now() < cl.mute) return;
-    clearTimeout(cl.timer); cinfo("等待同步…"); cl.timer = setTimeout(cloudPush, 1500);
+    if (!book || Date.now() < cl.mute) return;
+    cl.edit++; lsSet(K_DIRTY, "1");   /* 有還沒同步到雲端的修改 */
+    if (!cl.ok) return;
+    clearTimeout(cl.timer); cinfo("等待同步…"); cl.timer = setTimeout(cloudPush, 800);
   }
   async function cloudPush() {
     if (!book || !cl.ok) return;
     try {
       const api = await apiReady(), data = JSON.stringify({ name: fileName, xlsx: toB64(fileBuf), edits: E.map((e) => e.recs) });
       if (data.length > 950000) { cinfo("登記表太大（超過 Firestore 單一文件 1 MB 的上限），無法同步。", "bad"); return; }
-      const at = Date.now(); await api.set({ v: 0, data, updatedAt: at, by: CID });
+      const stamp = cl.edit, at = Date.now(); await api.set({ v: 0, data, updatedAt: at, by: CID });
+      if (cl.edit === stamp) lsDel(K_DIRTY);
       cl.at = at; $("#cloudLoad").disabled = false; cinfo("☁ 已同步 " + hhmm());
     } catch (e) { cinfo(rulesMsg(e), "bad"); }
   }
   async function applyCloud(p, at) {
-    cl.mute = Date.now() + 2500; const keep = cur;
+    cl.mute = Date.now() + 2500; const keep = cur; lsDel(K_DIRTY);
     await openBuf(fromB64(p.xlsx), p.name, JSON.stringify(p.edits));
     if (book && keep >= -1 && keep < E.length) { cur = keep; renderAll(); }
     cl.at = at; $("#cloudBar").hidden = true;
     cinfo("☁ 已載入雲端版本 " + hhmm());
   }
-  function cloudAsk(p, d) {
+  function cloudAsk(p, d, fromLocal) {
     const bar = $("#cloudBar"); bar.hidden = false;
-    bar.innerHTML = "<span>雲端有一份「" + esc(p.name) + "」（" + new Date(d.updatedAt).toLocaleString("zh-TW") + "），和目前這份不同。</span>" +
-      '<button type="button" id="cbLoad">載入雲端版本</button><button type="button" id="cbKeep">用目前這份覆蓋雲端</button><button type="button" id="cbIgnore">先不處理</button>';
+    bar.innerHTML = "<span>" + (fromLocal ? "這台瀏覽器有上次修改後<b>還沒同步到雲端</b>的內容（可能剛好斷線或關掉頁面）。" : "") + "雲端有一份「" + esc(p.name) + "」（" + new Date(d.updatedAt).toLocaleString("zh-TW") + "）。" + (fromLocal ? "要用哪一份？" : "和目前這份不同。") + "</span>" +
+      '<button type="button" id="cbLoad">載入雲端版本' + (fromLocal ? "（放棄本機未同步的修改）" : "") + '</button>' +
+      (fromLocal ? '<button type="button" id="cbLocal">還原本機的內容並覆蓋雲端</button>' : '<button type="button" id="cbKeep">用目前這份覆蓋雲端</button>') + '<button type="button" id="cbIgnore">先不處理</button>';
     $("#cbLoad").onclick = () => applyCloud(p, d.updatedAt);
-    $("#cbKeep").onclick = () => { bar.hidden = true; cl.at = d.updatedAt; cloudPush(); };
-    $("#cbIgnore").onclick = () => { bar.hidden = true; };
+    if (fromLocal) $("#cbLocal").onclick = async () => { bar.hidden = true; cl.at = d.updatedAt; const o = JSON.parse(lsGet(K_ORIG)); await openBuf(fromB64(o.b64), o.name, lsGet(K_EDIT)); cloudPush(); };
+    else $("#cbKeep").onclick = () => { bar.hidden = true; cl.at = d.updatedAt; cloudPush(); };
+    $("#cbIgnore").onclick = () => { bar.hidden = true; if (fromLocal) $("#draftBar").hidden = false; };
   }
   async function remoteChange(d) {
     if (!d || d.by === CID || (d.updatedAt || 0) <= cl.at) return;
@@ -707,10 +712,10 @@
     if (d) {
       let p; try { p = JSON.parse(d.data); } catch (e) { cinfo("雲端的資料讀不懂（可能是舊版加密過的），可以按「刪除雲端上的登記表」後重新上傳。", "bad"); return; }
       cl.ok = true; cl.at = d.updatedAt || 0; $("#cloudLoad").disabled = false;
-      let draft = null; try { draft = JSON.parse(lsGet(K_ORIG) || "null"); } catch (e) {}
+      const unsynced = lsGet(K_DIRTY) === "1" && lsGet(K_ORIG) && lsGet(K_EDIT);
       if (book) cloudAsk(p, d);
-      else if (draft && draft.at > cl.at && lsGet(K_EDIT)) { cinfo("這台瀏覽器有比雲端更新的未存內容，請在上方選擇「還原上次的內容」，或按「載入雲端版本」。"); }
-      else await applyCloud(p, cl.at);
+      else if (unsynced) { $("#draftBar").hidden = true; cloudAsk(p, d, true); }
+      else { $("#draftBar").hidden = true; await applyCloud(p, cl.at); }
     } else { cl.ok = true; cinfo("雲端還沒有資料。" + (book ? "" : "開啟登記表 Excel 後會自動上傳。")); if (book) cloudPush(); }
     try { cl.unsub = api.listen((x, pend) => { if (!pend) remoteChange(x); }, () => {}); } catch (e) {}
   }
