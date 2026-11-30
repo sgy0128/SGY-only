@@ -198,12 +198,20 @@
   #dcMsg.show { display: block; }
   #dcMsg.err { background: var(--danger-soft); color: var(--danger); }
   @media (max-width: 760px) { #dupBox .two { grid-template-columns: 1fr; } }
+  .pgswitch { display: flex; width: fit-content; max-width: 100%; justify-self: start; align-self: flex-start; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); margin-bottom: 14px; }
+  .pgswitch a { padding: 6px 18px; border-radius: 999px; text-decoration: none; color: var(--fg); font-weight: 600; font-size: .9rem; white-space: nowrap; }
+  .pgswitch a:hover { color: var(--accent); }
+  .pgswitch a.on { background: var(--accent); color: var(--accent-fg); }
+  #aiBox > summary { cursor: pointer; color: var(--fg); font-size: inherit; margin-top: 0; }
+  #aiBox[open] > summary { margin-bottom: 10px; }
+  #aiBox > summary .mute { color: var(--muted); font-size: .85rem; font-weight: 400; }
 </style>
 </head>
 <body>
 <div id="dropOv" aria-hidden="true"><b>放開即可加入檔案</b></div>
 <div class="topbar"><a class="home" data-nav="index.html" href="index.html" title="回到工具箱首頁"><span class="hi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></span>工具箱首頁</a><button class="theme-btn" id="themeBtn" type="button" aria-label="切換深色或淺色主題" title="切換深色或淺色主題"><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="lbl-dark">深色</span><span class="lbl-light">淺色</span></button></div>
 <main>
+  <nav class="pgswitch" aria-label="切換登記頁面"><a class="on" aria-current="page" href="pdf-register.html" data-nav="pdf-register.html">陳報單登記</a><a href="ledger.html" data-nav="ledger.html">破獲移轉登記</a></nav>
   <div>
     <h1>陳報單登記</h1>
     <p class="sub">辨識強化版：支援左下／右下條碼定位，並對低信心案號進行補讀。</p>
@@ -225,8 +233,8 @@
     <p class="hint">名單已預先放入工具，不用每次載入。有人員異動才需要更新。手寫的字只要打名字裡的任何一個字，就會列出名單裡符合的人。名字一律取自名單，不會重新打字。</p>
   </section>
 
-  <section class="box" id="aiBox">
-    <h2>AI 輔助（選用，使用 Google Gemini）</h2>
+  <details class="box" id="aiBox">
+    <summary><h2 style="display:inline">AI 輔助（選用，使用 Google Gemini）</h2> <span id="aiBadge" class="mute"></span></summary>
     <label class="chk" style="margin-top:0"><input type="checkbox" id="aiOn">啟用 AI 讀取：每一頁辨識完後，自動把整頁與裁切圖送給 Gemini，補讀手寫承辦人、便條紙、案類、案號、文號、日期</label>
     <div id="aiOpts" hidden>
       <div class="two">
@@ -283,7 +291,7 @@
       </div>
     </div>
     <p class="hint">AI 讀到的內容只會填在沒有被你手動改過的欄位，並標成 ⚠ 請你核對；承辦人一律對照名單，名單裡找不到的不會填。你手動更正承辦人後，按「複製」或下載時會記住「AI 讀到的字 → 正確名字」，下次遇到同樣的字就直接套用（單字也會記；只存在這台電腦的瀏覽器）。</p>
-  </section>
+  </details>
 
   <section class="box">
     <h2>2. 加入 PDF</h2>
@@ -1045,6 +1053,8 @@
   }
   function aiUi() {
     aiVis(); useUi();
+    const bd = $("#aiBadge");
+    if (bd) bd.textContent = "　" + (aiFatal ? "⚠ 已暫停" : AI.on ? (AI.key.length > 10 ? "✓ 已啟用 · " + AI.model + (AI.only ? "（只用 AI）" : "") : "已啟用，但還沒填金鑰") : "未啟用");
     const el = $("#aiInfo"); if (!el) return;
     el.textContent = aiFatal ? "AI 已暫停：" + aiFatal + "（修改設定或按「測試連線」可重新啟用）"
       : (aiStat.ok || aiStat.err) ? "AI 已讀 " + aiStat.ok + " 次，失敗 " + aiStat.err + " 次，累計約 " + aiStat.tok.toLocaleString() + " tokens。"
@@ -1496,6 +1506,7 @@
     $("#aiTxtNote").textContent = "已複製文字。";
   });
   aiLoad();
+  (function () { const b = $("#aiBox"); b.open = lsGet("pdf-register-ai-open") === "1"; b.addEventListener("toggle", () => lsSet("pdf-register-ai-open", b.open ? "1" : "0")); })();
 
   async function runAll() {
     if (ocrRunning) return;
