@@ -383,6 +383,7 @@
       $("#fileInfo").textContent = "已開啟：" + name + "（" + book.sheets.length + " 個工作表，可編輯 " + E.length + " 個）";
       $("#work").hidden = false; $("#expBox").hidden = false; $("#draftBar").hidden = true;
       $("#undoBtn").disabled = true;
+      dupOpen = findDups().groups.length > 0;   /* 開檔時順便檢查，有重複才會跳出提醒 */
       renderAll(); saveDraft(true); publishIndex(); checkHandoff();
     } catch (e) { show("開啟失敗：" + (e && e.message ? e.message : e), "err"); }
   }
@@ -802,6 +803,8 @@
     try {
       const bad = checkBeforeExport();
       if (bad.length) { show("日期格式不對，請先改好再匯出（要寫成 yyyy/mm/dd，例如 2026/11/30）：" + bad.slice(0, 5).join("、") + (bad.length > 5 ? " …" : ""), "err"); return; }
+      const dupN = findDups().groups.length;   /* 匯出前也檢查一次（只提醒，不擋著不讓匯出） */
+      if (dupN) { dupOpen = true; refreshDup(); }
       const blob = await buildFile(); let saved = false;
       if (window.showSaveFilePicker) {
         try {
@@ -812,7 +815,7 @@
       if (!saved) { const u = URL.createObjectURL(blob), a = document.createElement("a"); a.href = u; a.download = fileName; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 20000); }
       const t = new Date(), hh = String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
       $("#expInfo").textContent = "已匯出 " + fileName + "（" + hh + "）";
-      show("已匯出「" + fileName + "」。" + (saved ? "" : "檔案在瀏覽器的「下載」資料夾，若檔名多了 (1) 請自行取代舊檔。"));
+      show("已匯出「" + fileName + "」。" + (saved ? "" : "檔案在瀏覽器的「下載」資料夾，若檔名多了 (1) 請自行取代舊檔。") + (dupN ? "　⚠ 目前還有 " + dupN + " 個文號重複，已列在表格上方，請確認。" : ""), dupN ? "warn" : undefined);
     } catch (e) { show("匯出失敗：" + (e && e.message ? e.message : e), "err"); }
   });
   window.addEventListener("beforeunload", (ev) => { if (book && (undo.length || (cl.ok && lsGet(K_DIRTY) === "1"))) { ev.preventDefault(); ev.returnValue = ""; } });
