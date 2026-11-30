@@ -69,13 +69,18 @@
   td input.bad { border-color: var(--danger); background: var(--danger-soft); }
   td input.lock { background: transparent; border-color: transparent; color: var(--muted); cursor: not-allowed; }
   td.x { width: 1%; }
-  td.x button { padding: 2px 9px; color: var(--danger); }
+  td.x button.del { padding: 2px 9px; color: var(--danger); }
   tr.hl td { background: var(--accent-soft); }
   tr.new td { background: var(--warn-bg); }
   tr.copied td { background: var(--accent-soft); }
   .docc { cursor: copy; font-weight: 600; font-variant-numeric: tabular-nums; padding: 2px 4px; border-radius: 4px; border-bottom: 1px dotted var(--muted); }
   .docc:hover, .docc:focus-visible { background: var(--accent-soft); outline: none; }
-  td button.ed { padding: 0 6px; font-size: .8rem; color: var(--muted); margin-left: 4px; }
+  td.x { white-space: nowrap; }
+  td.x button { margin-left: 4px; }
+  td.x button.edr, td.x button.done { padding: 2px 10px; color: var(--fg); }
+  td.x button.done { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
+  tr.editing td { box-shadow: inset 0 -2px 0 var(--accent); }
+  td.vw { max-width: 22em; overflow: hidden; text-overflow: ellipsis; }
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 8px 18px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; }
   #toast.show { opacity: .95; }
   .stat table { max-width: 560px; }
@@ -359,7 +364,7 @@
       book = await loadBook(buf); fileName = name; fileBuf = buf;
       E = book.sheets.map(analyze).filter(Boolean);
       if (!E.length) { book = null; show("找不到登記表：工作表裡要有一列標題同時有「承辦人」和「案類」或「文號」。", "err"); return; }
-      buildRoster(); undo = []; pre = null; newMark = new Set(); cur = 0; query = ""; unlock = false;
+      buildRoster(); editIdx = -1; undo = []; pre = null; newMark = new Set(); cur = 0; query = ""; unlock = false;
       if (restoreEdits) { try { const o = JSON.parse(restoreEdits); E.forEach((e, i) => { if (o[i] && Array.isArray(o[i])) e.recs = o[i]; }); } catch (e) {} }
       $("#fileInfo").textContent = "已開啟：" + name + "（" + book.sheets.length + " 個工作表，可編輯 " + E.length + " 個）";
       $("#work").hidden = false; $("#expBox").hidden = false; $("#draftBar").hidden = true;
@@ -422,7 +427,7 @@
     if (cur === -1) renderStat(); else renderPane();
     $("#panes").querySelectorAll("input[list]").forEach(() => {});
   }
-  $("#tabs").addEventListener("click", (ev) => { const b = ev.target.closest(".tab"); if (!b) return; cur = +b.dataset.i; query = ""; renderAll(); });
+  $("#tabs").addEventListener("click", (ev) => { const b = ev.target.closest(".tab"); if (!b) return; cur = +b.dataset.i; query = ""; editIdx = -1; renderAll(); });
 
   function renderPane() {
     const e = E[cur], isX = e.type === "xfer";
@@ -438,7 +443,7 @@
     h += "</div>";
     $("#panes").innerHTML = h; fillRows();
   }
-  const docInner = (v) => '<span class="docc" role="button" tabindex="0" title="點一下複製文號">' + esc(String(v).trim()) + '</span><button type="button" class="ed" title="編輯文號">✎</button>';
+  const docInner = (v) => '<span class="docc" role="button" tabindex="0" title="點一下複製文號">' + esc(String(v).trim()) + "</span>";
   let toastT = 0;
   function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 1200); }
   async function copyText(t) {
@@ -451,26 +456,28 @@
     document.querySelectorAll("#tb tr.copied").forEach((x) => x.classList.remove("copied")); tr.classList.add("copied");
     toast(ok ? "已複製文號 " + t : "複製失敗，請手動選取");
   }
-  function editDoc(td) {
-    const e = E[cur], tr = td.closest("tr"), c = e.cols.find((x) => x.L === td.dataset.doc), v = e.recs[+tr.dataset.i][c.L] || "";
-    td.innerHTML = '<input type="text" data-c="' + c.L + '" value="' + esc(v) + '" spellcheck="false" autocomplete="off"' + (c.kind === "num" ? ' inputmode="numeric" style="width:9em"' : "") + ">";
-    const inp = td.querySelector("input"); inp.focus(); inp.select();
+  /* 每一列平常只顯示文字（文號點一下複製）；按列尾的「✎ 修改」才變成輸入框 */
+  let editIdx = -1;
+  function refreshRow(i) { const e = E[cur], tr = $('#tb tr[data-i="' + i + '"]'); if (tr && e && e.recs[i]) { const t = document.createElement("tbody"); t.innerHTML = rowHtml(e, i); tr.replaceWith(t.firstElementChild); } }
+  function startEdit(i) {
+    const old = editIdx; editIdx = i; if (old >= 0 && old !== i) refreshRow(old);
+    refreshRow(i); const f = $('#tb tr[data-i="' + i + '"] input:not([readonly])'); if (f) { f.focus(); f.select(); }
   }
-  function viewDoc(td) {
-    const e = E[cur], tr = td.closest("tr"), v = e.recs[+tr.dataset.i][td.dataset.doc];
-    if (String(v || "").trim() !== "") td.innerHTML = docInner(v);
-  }
+  function finishEdit() { const old = editIdx; editIdx = -1; if (old >= 0) refreshRow(old); }
   function rowHtml(e, i) {
-    const r = e.recs[i], jc = e.cols.find((c) => c.name === "管轄");
-    let h = '<tr data-i="' + i + '"' + (newMark.has(e.name + "|" + i) ? ' class="new"' : "") + "><td class=\"ro\">" + (i + 1) + "</td>";
+    const r = e.recs[i], jc = e.cols.find((c) => c.name === "管轄"), ed = i === editIdx;
+    let h = '<tr data-i="' + i + '" class="' + (newMark.has(e.name + "|" + i) ? "new " : "") + (ed ? "editing" : "") + '"><td class="ro">' + (i + 1) + "</td>";
     e.cols.forEach((c) => {
       if (!c.show) return;
       if (c.kind === "formula") { h += '<td class="ro" data-f="' + c.L + '">' + esc(evalF(e, c, i, r)) + "</td>"; return; }
+      if (!ed) {
+        const v = String(r[c.L] == null ? "" : r[c.L]).trim();
+        h += c.name === "文號" && v ? '<td data-doc="' + c.L + '">' + docInner(v) + "</td>" : '<td class="vw" title="' + esc(v) + '">' + esc(v) + "</td>"; return;
+      }
       const lock = jc && c.L === jc.L && !unlock;
-      if (c.name === "文號" && String(r[c.L] || "").trim() !== "") { h += '<td data-doc="' + c.L + '">' + docInner(r[c.L]) + "</td>"; return; }   /* 有文號：點一下複製，旁邊的 ✎ 才能改 */
       h += '<td><input type="text" data-c="' + c.L + '" value="' + esc(r[c.L] || "") + '" spellcheck="false" autocomplete="off"' + (c.name === "承辦人" ? ' list="dlWho"' : c.kind === "text" && document.getElementById ? ' list="dl' + c.L + '"' : "") + (lock ? ' readonly class="lock" title="已鎖住，勾選上方「要修改管轄」才能改"' : "") + (c.kind === "date" ? ' placeholder="yyyy/mm/dd" style="width:8.5em"' : c.kind === "num" ? ' inputmode="numeric" style="width:9em"' : c.name === "E化案號" ? ' style="width:12em"' : "") + "></td>";
     });
-    return h + '<td class="x"><button type="button" class="del" title="刪除這一列">×</button></td></tr>';
+    return h + '<td class="x">' + (ed ? '<button type="button" class="done" title="改好了（Enter 也可以）">完成</button>' : '<button type="button" class="edr" title="修改這一列">✎ 修改</button>') + '<button type="button" class="del" title="刪除這一列">×</button></td></tr>';
   }
   function fillRows() {
     const e = E[cur]; if (!e) return; const tb = $("#tb"); if (!tb) return;
@@ -511,7 +518,8 @@
   panes.addEventListener("click", (ev) => {
     const e = E[cur];
     const dc = ev.target.closest(".docc"); if (dc) { copyDoc(dc); return; }
-    const eb = ev.target.closest("button.ed"); if (eb) { editDoc(eb.closest("td")); return; }
+    const eb = ev.target.closest("button.edr"); if (eb) { startEdit(+eb.closest("tr").dataset.i); return; }
+    if (ev.target.closest("button.done")) { finishEdit(); return; }
     if (ev.target.id === "addBtn") { pushUndo(snap()); addRow(e); return; }
     if (ev.target.id === "unlock") { unlock = ev.target.checked; fillRows(); return; }
     const del = ev.target.closest(".del");
@@ -519,22 +527,16 @@
       const tr = del.closest("tr"), i = +tr.dataset.i, r = e.recs[i];
       const wc = e.cols.find((c) => c.name === "承辦人"), cc = e.cols.find((c) => /案號|文號/.test(c.name));
       if (e.type === "xfer" && !confirm("確定要刪除移轉卷第 " + (i + 1) + " 列嗎？\n" + (wc ? r[wc.L] : "") + "　" + (cc ? r[cc.L] : "") + "\n（刪除後可按「復原上一步」救回）")) return;
-      pushUndo(snap()); e.recs.splice(i, 1); newMark = new Set(); renderAll(); saveDraft();
+      pushUndo(snap()); e.recs.splice(i, 1); newMark = new Set(); editIdx = -1; renderAll(); saveDraft();
     }
   });
   panes.addEventListener("keydown", (ev) => { if ((ev.key === "Enter" || ev.key === " ") && ev.target.classList && ev.target.classList.contains("docc")) { ev.preventDefault(); copyDoc(ev.target); } });
-  panes.addEventListener("focusout", (ev) => {
-    if (!ev.target.matches || !ev.target.matches("td[data-doc] input")) return;
-    const td = ev.target.closest("td"); setTimeout(() => { if (td.isConnected && td.querySelector("input")) viewDoc(td); }, 0);   /* 改完（或沒改）離開，就回到「點一下複製」的樣子 */
-  });
   panes.addEventListener("keydown", (ev) => {
     if (ev.key !== "Enter" || !ev.target.matches("td input") || ev.isComposing) return;
     ev.preventDefault();
-    const tr = ev.target.closest("tr"), e = E[cur], L = ev.target.dataset.c;
     ev.target.dispatchEvent(new Event("change", { bubbles: true }));
-    let nx = tr.nextElementSibling;
-    if (!nx || !nx.dataset.i) { pushUndo(snap()); addRow(e, L); return; }
-    const t = nx.querySelector('input[data-c="' + L + '"]'); if (t) { t.focus(); t.select(); }
+    const ins = Array.from(ev.target.closest("tr").querySelectorAll("td input:not([readonly])")), k = ins.indexOf(ev.target);
+    if (k >= 0 && k < ins.length - 1) { ins[k + 1].focus(); ins[k + 1].select(); } else finishEdit();
   });
   panes.addEventListener("paste", (ev) => {
     const t = ev.target; if (!t.matches || !t.matches("td input") || t.readOnly) return;
@@ -554,12 +556,12 @@
   });
   const blankRec = (e) => { const v = {}; e.cols.forEach((c) => { if (c.kind !== "formula") v[c.L] = ""; }); return v; };
   function addRow(e, focusL) {
-    e.recs.push(blankRec(e)); const i = e.recs.length - 1; query = ""; renderAll(); saveDraft();
+    e.recs.push(blankRec(e)); const i = e.recs.length - 1; query = ""; editIdx = i; renderAll(); saveDraft();
     const tr = $('#tb tr[data-i="' + i + '"]'); if (!tr) return;
     const first = focusL ? tr.querySelector('input[data-c="' + focusL + '"]') : tr.querySelector("input:not([readonly])");
     if (first) { first.focus(); tr.scrollIntoView({ block: "nearest" }); }
   }
-  $("#undoBtn").addEventListener("click", () => { if (!undo.length) return; restore(undo.pop()); $("#undoBtn").disabled = !undo.length; newMark = new Set(); renderAll(); saveDraft(); show("已復原上一步。"); });
+  $("#undoBtn").addEventListener("click", () => { if (!undo.length) return; restore(undo.pop()); $("#undoBtn").disabled = !undo.length; newMark = new Set(); editIdx = -1; renderAll(); saveDraft(); show("已復原上一步。"); });
 
   function renderStat() {
     const cap = E.find((e) => e.type === "cap"); let h = '<div class="pane stat"><b>各承辦人未結件數預覽</b><p class="hint">依目前編輯的內容即時計算；Excel 裡的統計表會在你開啟匯出檔時自動更新。</p>';
@@ -608,7 +610,7 @@
     const txt = "要加入「" + e.name + "」共 " + add.length + " 筆：\n" + lines.slice(0, 15).join("\n") + (lines.length > 15 ? "\n　…" : "") + (skip.length ? "\n\n已略過 " + skip.length + " 筆（文號或案號已經在登記表裡，或這一批內重複）。" : "");
     if (!add.length) { show("這 " + rows.length + " 筆的文號或案號都已經在登記表裡（或重複），沒有新增。", "warn"); markDone(type); return; }
     if (!confirm(txt + "\n\n確定加入嗎？（可按「復原上一步」還原）")) return;
-    pushUndo(snap()); cur = E.indexOf(e);
+    pushUndo(snap()); cur = E.indexOf(e); editIdx = -1;
     add.forEach((r) => {
       const rec = blankRec(e), i = e.recs.length;
       if (cWho) rec[cWho.L] = r.who || ""; if (cCat) rec[cCat.L] = r.cat || ""; if (cDoc) rec[cDoc.L] = r.docNo || "";
