@@ -82,6 +82,10 @@
   tr.last td { background: rgba(59, 130, 246, .10); box-shadow: inset 0 1px 0 #3b82f6, inset 0 -1px 0 #3b82f6; }
   tr.last td:first-child { box-shadow: inset 4px 0 0 #3b82f6, inset 0 1px 0 #3b82f6, inset 0 -1px 0 #3b82f6; font-weight: 700; }
   tr.editing td { box-shadow: inset 0 -2px 0 var(--accent); }
+  #dupBox:not(:empty) { margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: var(--ok-bg); color: var(--ok-fg); display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+  #dupBox.bad { background: var(--warn-bg); color: var(--warn-fg); }
+  #dupBox .dg { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; flex-basis: 100%; }
+  #dupBox button { padding: 1px 8px; font-size: .82rem; }
   .grip { cursor: grab; color: var(--muted); user-select: none; margin-right: 6px; letter-spacing: -2px; }
   .grip:active { cursor: grabbing; }
   td.x button.mv { padding: 2px 7px; font-size: .75rem; color: var(--muted); }
@@ -328,7 +332,7 @@
   }
 
   /* ================= 狀態 ================= */
-  let book = null, fileName = "", fileBuf = null, E = [], cur = 0, undo = [], pre = null, newMark = new Set(), unlock = false, query = "", lastMark = null, lastCur = null;
+  let book = null, fileName = "", fileBuf = null, E = [], cur = 0, undo = [], pre = null, newMark = new Set(), unlock = false, query = "", lastMark = null, lastCur = null, dupOpen = false;
   let roster = [], rosterTeam = {};
   const snap = () => JSON.stringify(E.map((e) => e.recs));
   const restore = (s) => { const a = JSON.parse(s); E.forEach((e, i) => { if (a[i]) e.recs = a[i]; }); };
@@ -373,7 +377,7 @@
       book = await loadBook(buf); fileName = name; fileBuf = buf;
       E = book.sheets.map(analyze).filter(Boolean);
       if (!E.length) { book = null; show("找不到登記表：工作表裡要有一列標題同時有「承辦人」和「案類」或「文號」。", "err"); return; }
-      buildRoster(); editIdx = -1; undo = []; pre = null; newMark = new Set(); cur = 0; query = ""; unlock = false; lastMark = null; lastCur = null;
+      buildRoster(); editIdx = -1; undo = []; pre = null; newMark = new Set(); cur = 0; query = ""; unlock = false; lastMark = null; lastCur = null; dupOpen = false;
       if (!restoreEdits) E.forEach((e) => { try { sortRecs(e); } catch (x) {} });   /* 剛開啟的檔案，預設就依自動排列的順序擺 */
       if (restoreEdits) { try { const o = JSON.parse(restoreEdits); E.forEach((e, i) => { if (o[i] && Array.isArray(o[i])) e.recs = o[i]; }); } catch (e) {} }
       $("#fileInfo").textContent = "已開啟：" + name + "（" + book.sheets.length + " 個工作表，可編輯 " + E.length + " 個）";
@@ -455,9 +459,10 @@
     const shown = e.cols.filter((c) => c.show);
     const jc = e.cols.find((c) => c.name === "管轄");
     let h = '<div class="pane ' + e.type + '"><div class="row" style="margin-bottom:6px"><span class="kind ' + e.type + '">' + kindLabel(e) + "</span><b>" + esc(e.name) + "</b><span class=\"hint\" style=\"margin:0\">共 " + e.recs.length + " 筆</span></div>" +
-      '<div class="row"><button type="button" id="addBtn" class="primary">＋ 新增一列</button><button type="button" id="autoBtn" title="同番號的放在一起，番號內再依陳報日期由舊到新排（可按「復原上一步」還原）">⇅ 自動排列</button><input id="q" type="text" placeholder="搜尋（承辦人、案號、文號…）" value="' + esc(query) + '" style="width:220px">';
+      '<div class="row"><button type="button" id="addBtn" class="primary">＋ 新增一列</button><button type="button" id="dupBtn" title="檢查所有分頁裡有沒有重複的文號">🔍 檢查重複文號</button><button type="button" id="autoBtn" title="同番號的放在一起，番號內再依陳報日期由舊到新排（可按「復原上一步」還原）">⇅ 自動排列</button><input id="q" type="text" placeholder="搜尋（承辦人、案號、文號…）" value="' + esc(query) + '" style="width:220px">';
     if (jc) h += '<label class="chk" style="margin-left:8px"><input type="checkbox" id="unlock"' + (unlock ? " checked" : "") + '>要修改「管轄」時才勾選（預設鎖住，避免誤改）</label>';
     h += "</div>";
+    h += '<div id="dupBox"' + (dupOpen ? dupAttr() : ">") + "</div>";
     h += '<div class="tw"><table><thead><tr><th>#</th>' + shown.map((c) => "<th>" + esc(c.name || c.L + " 欄") + "</th>").join("") + "<th></th></tr></thead><tbody id=\"tb\"></tbody></table></div>";
     h += '<datalist id="dlWho">' + roster.map((n) => '<option value="' + esc(n) + '">').join("") + "</datalist>";
     shown.forEach((c) => { if (c.kind === "text" && c.name !== "承辦人" && c.name !== "E化案號" && c.name !== "備註") { const set = Array.from(new Set(e.recs.map((r) => (r[c.L] || "").trim()).filter(Boolean))).sort(); h += '<datalist id="dl' + c.L + '">' + set.map((n) => '<option value="' + esc(n) + '">').join("") + "</datalist>"; } });
@@ -533,6 +538,7 @@
     if (c.kind === "date") inp.classList.toggle("bad", !parseDateStr(v).ok);
     if (c.name === "承辦人") { const t = e.cols.find((x) => x.name === "小隊" && x.kind !== "formula"); if (t) { const ti = tr.querySelector('input[data-c="' + t.L + '"]'); if (ti) ti.value = e.recs[i][t.L] || ""; } }
     refreshFormulas(tr, i); saveDraft();
+    if (dupOpen && c.name === "文號") refreshDup();
   });
   panes.addEventListener("input", (ev) => {
     if (ev.target.id === "q") { query = ev.target.value; fillRows(); }
@@ -544,6 +550,14 @@
     if (ev.target.closest("button.done")) { finishEdit(); return; }
     if (ev.target.id === "addBtn") { pushUndo(snap()); addRow(e); return; }
     if (ev.target.id === "unlock") { unlock = ev.target.checked; fillRows(); return; }
+    if (ev.target.id === "dupBtn") { dupOpen = true; refreshDup(); return; }
+    if (ev.target.id === "dupClose") { dupOpen = false; refreshDup(); return; }
+    const dg = ev.target.closest("button.dupgo");
+    if (dg) {
+      const si = +dg.dataset.s, i = +dg.dataset.i; cur = si; query = ""; editIdx = -1; lastMark = E[si].name + "|" + i; renderAll();
+      const tr = $('#tb tr[data-i="' + i + '"]'); if (tr) tr.scrollIntoView({ block: "center" });
+      return;
+    }
     if (ev.target.id === "autoBtn") { autoSort(e); return; }
     const mv = ev.target.closest("button.mv");
     if (mv) {
@@ -583,6 +597,26 @@
     });
     renderAll(); saveDraft();
   });
+  /* ================= 檢查重複文號 ================= */
+  function findDups() {
+    const map = new Map(); let total = 0;
+    E.forEach((e, si) => { const c = e.cols.find((x) => x.name === "文號"); if (!c) return; e.recs.forEach((r, i) => { const k = String(r[c.L] == null ? "" : r[c.L]).trim(); if (!k) return; total++; if (!map.has(k)) map.set(k, []); map.get(k).push({ si, i, name: e.name }); }); });
+    return { total, groups: Array.from(map.entries()).filter((g) => g[1].length > 1) };
+  }
+  function dupAttr() {
+    const { total, groups } = findDups();
+    if (!groups.length) return '>✓ 沒有重複的文號（共檢查 ' + total + ' 筆）<button type="button" id="dupClose">關閉</button>';
+    return ' class="bad"><b>發現 ' + groups.length + ' 個文號重複</b>（點下去可以跳到那一列）<button type="button" id="dupClose">關閉</button>' +
+      groups.slice(0, 40).map((g) => '<div class="dg"><b>' + esc(g[0]) + '</b>' + g[1].map((l) => '<button type="button" class="dupgo" data-s="' + l.si + '" data-i="' + l.i + '">' + esc(l.name) + ' 第 ' + (l.i + 1) + ' 列</button>').join("") + "</div>").join("") +
+      (groups.length > 40 ? '<div class="dg">…還有 ' + (groups.length - 40) + ' 個，先處理上面這些再按一次檢查。</div>' : "");
+  }
+  function refreshDup() {
+    const box = $("#dupBox"); if (!box) return;
+    if (!dupOpen) { box.className = ""; box.innerHTML = ""; return; }
+    const t = document.createElement("div"); t.innerHTML = '<div id="dupBox"' + dupAttr() + "</div>";
+    const nb = t.firstElementChild; box.className = nb.className; box.innerHTML = nb.innerHTML;
+  }
+
   /* ================= 調整順序：按鈕、拖曳、自動排列 ================= */
   function moveRec(from, to, scroll) {
     const e = E[cur]; if (!e || from === to || from < 0 || to < 0 || from >= e.recs.length || to >= e.recs.length) return;
