@@ -538,9 +538,7 @@
     if (ev.target.id === "unlock") { unlock = ev.target.checked; fillRows(); return; }
     const del = ev.target.closest(".del");
     if (del) {
-      const tr = del.closest("tr"), i = +tr.dataset.i, r = e.recs[i];
-      const wc = e.cols.find((c) => c.name === "承辦人"), cc = e.cols.find((c) => /案號|文號/.test(c.name));
-      if (e.type === "xfer" && !confirm("確定要刪除移轉卷第 " + (i + 1) + " 列嗎？\n" + (wc ? r[wc.L] : "") + "　" + (cc ? r[cc.L] : "") + "\n（刪除後可按「復原上一步」救回）")) return;
+      const tr = del.closest("tr"), i = +tr.dataset.i;
       pushUndo(snap()); e.recs.splice(i, 1); newMark = new Set(); editIdx = -1;
       lastMark = e.recs.length ? e.name + "|" + Math.min(i, e.recs.length - 1) : null;   /* 標在刪掉後遞補上來的那一列 */
       renderAll(); saveDraft();
