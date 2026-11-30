@@ -560,14 +560,16 @@
     const cWho = col("承辦人"), cCat = col("案類"), cDoc = col("文號"), cDate = col("陳報日期"), cCode = col("E化案號"), cJur = col("管轄"), cTeam = col("小隊");
     const existDoc = new Set(), existCode = new Set();
     E.forEach((x) => { const d = x.cols.find((c) => c.name === "文號"), k = x.cols.find((c) => c.name === "E化案號"); x.recs.forEach((r) => { if (d && r[d.L]) existDoc.add(String(r[d.L]).trim()); if (k && r[k.L]) existCode.add(String(r[k.L]).trim().toUpperCase()); }); });
-    const add = [], skip = [];
+    const add = [], skip = [], seenDoc = new Set(), seenCode = new Set();
     rows.forEach((r) => {
-      const dup = (r.docNo && existDoc.has(String(r.docNo).trim())) || (cCode && r.code && existCode.has(String(r.code).trim().toUpperCase()));
+      const dk = r.docNo ? String(r.docNo).trim() : "", ck = r.code ? String(r.code).trim().toUpperCase() : "";
+      const dup = (dk && (existDoc.has(dk) || seenDoc.has(dk))) || (ck && ((cCode && existCode.has(ck)) || seenCode.has(ck)));   /* 登記表裡已有，或這一批裡自己重複 */
+      if (!dup) { if (dk) seenDoc.add(dk); if (ck) seenCode.add(ck); }
       (dup ? skip : add).push(r);
     });
     const lines = add.map((r) => "　" + (r.who || "（承辦人空白）") + "　" + (r.cat || "") + "　" + (r.docNo || "") + "　" + (r.date || "") + (type === "xfer" ? "　→ " + (r.dest || "（管轄空白）") : ""));
-    const txt = "要加入「" + e.name + "」共 " + add.length + " 筆：\n" + lines.slice(0, 15).join("\n") + (lines.length > 15 ? "\n　…" : "") + (skip.length ? "\n\n已略過 " + skip.length + " 筆（文號或案號已經在登記表裡）。" : "");
-    if (!add.length) { show("這 " + rows.length + " 筆的文號或案號都已經在登記表裡，沒有新增。", "warn"); markDone(type); return; }
+    const txt = "要加入「" + e.name + "」共 " + add.length + " 筆：\n" + lines.slice(0, 15).join("\n") + (lines.length > 15 ? "\n　…" : "") + (skip.length ? "\n\n已略過 " + skip.length + " 筆（文號或案號已經在登記表裡，或這一批內重複）。" : "");
+    if (!add.length) { show("這 " + rows.length + " 筆的文號或案號都已經在登記表裡（或重複），沒有新增。", "warn"); markDone(type); return; }
     if (!confirm(txt + "\n\n確定加入嗎？（可按「復原上一步」還原）")) return;
     pushUndo(snap()); cur = E.indexOf(e);
     add.forEach((r) => {
