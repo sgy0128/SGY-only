@@ -454,7 +454,7 @@
     const shown = e.cols.filter((c) => c.show);
     const jc = e.cols.find((c) => c.name === "管轄");
     let h = '<div class="pane ' + e.type + '"><div class="row" style="margin-bottom:6px"><span class="kind ' + e.type + '">' + kindLabel(e) + "</span><b>" + esc(e.name) + "</b><span class=\"hint\" style=\"margin:0\">共 " + e.recs.length + " 筆</span></div>" +
-      '<div class="row"><button type="button" id="addBtn" class="primary">＋ 新增一列</button><button type="button" id="autoBtn" title="先依陳報日期由舊到新，同一天再依小隊、承辦人排（可按「復原上一步」還原）">⇅ 自動排列</button><input id="q" type="text" placeholder="搜尋（承辦人、案號、文號…）" value="' + esc(query) + '" style="width:220px">';
+      '<div class="row"><button type="button" id="addBtn" class="primary">＋ 新增一列</button><button type="button" id="autoBtn" title="先依陳報日期由舊到新，同一天再依番號、承辦人排（可按「復原上一步」還原）">⇅ 自動排列</button><input id="q" type="text" placeholder="搜尋（承辦人、案號、文號…）" value="' + esc(query) + '" style="width:220px">';
     if (jc) h += '<label class="chk" style="margin-left:8px"><input type="checkbox" id="unlock"' + (unlock ? " checked" : "") + '>要修改「管轄」時才勾選（預設鎖住，避免誤改）</label>';
     h += "</div>";
     h += '<div class="tw"><table><thead><tr><th>#</th>' + shown.map((c) => "<th>" + esc(c.name || c.L + " 欄") + "</th>").join("") + "<th></th></tr></thead><tbody id=\"tb\"></tbody></table></div>";
@@ -592,18 +592,21 @@
     if (scroll) { const tr = $('#tb tr[data-i="' + to + '"]'); if (tr) tr.scrollIntoView({ block: "nearest" }); }
   }
   function autoSort(e) {
-    const cD = e.cols.find((c) => c.name === "陳報日期"), cW = e.cols.find((c) => c.name === "承辦人"), cT = e.cols.find((c) => c.name === "小隊");
+    const cD = e.cols.find((c) => c.name === "陳報日期"), cW = e.cols.find((c) => c.name === "承辦人"), cT = e.cols.find((c) => c.name === "小隊"), cB = e.cols.find((c) => c.name === "番號");
     if (!cD) { toast("這個分頁找不到「陳報日期」欄，沒辦法自動排列"); return; }
-    const teamOrder = []; roster.forEach((n) => { const t = rosterTeam[n]; if (t && !teamOrder.includes(t)) teamOrder.push(t); });
     const rank = (arr, v) => { const k = arr.indexOf(v); return k < 0 ? 9999 : k; };
     const who = (r) => (cW ? String(r[cW.L] || "").trim() : "");
-    const team = (r) => (cT && cT.kind !== "formula" ? String(r[cT.L] || "").trim() : "") || rosterTeam[who(r)] || "";
     const dt = (r) => { const d = parseDateStr(r[cD.L] || ""); return d.ok && !d.empty ? d.serial : Infinity; };
-    const keyed = e.recs.map((r, i) => ({ r, i, d: dt(r), t: team(r), w: who(r) }));
-    keyed.sort((a, b) => (a.d === b.d ? 0 : a.d < b.d ? -1 : 1) || rank(teamOrder, a.t) - rank(teamOrder, b.t) || a.t.localeCompare(b.t, "zh-TW") || rank(roster, a.w) - rank(roster, b.w) || a.w.localeCompare(b.w, "zh-TW") || a.i - b.i);
+    const bn = (r, i) => { if (!cB) return Infinity; const v = String(cB.kind === "formula" ? evalF(e, cB, i, r) : r[cB.L] || "").trim(); return v !== "" && !isNaN(+v) ? +v : Infinity; };
+    const teamOrder = []; roster.forEach((n) => { const t = rosterTeam[n]; if (t && !teamOrder.includes(t)) teamOrder.push(t); });
+    const team = (r) => (cT && cT.kind !== "formula" ? String(r[cT.L] || "").trim() : "") || rosterTeam[who(r)] || "";
+    const cmp = (x, y) => (x === y ? 0 : x < y ? -1 : 1);
+    const keyed = e.recs.map((r, i) => ({ r, i, d: dt(r), b: bn(r, i), t: team(r), w: who(r) }));
+    /* 先依陳報日期（舊→新）→ 番號 → 承辦人（同番號的案子會排在一起）；沒有番號欄的分頁改用小隊 */
+    keyed.sort((a, b) => cmp(a.d, b.d) || cmp(a.b, b.b) || (cB ? 0 : rank(teamOrder, a.t) - rank(teamOrder, b.t) || a.t.localeCompare(b.t, "zh-TW")) || rank(roster, a.w) - rank(roster, b.w) || a.w.localeCompare(b.w, "zh-TW") || a.i - b.i);
     if (keyed.every((k, j) => k.i === j)) { toast("已經是這個順序了"); return; }
     pushUndo(snap()); e.recs = keyed.map((k) => k.r); newMark = new Set(); editIdx = -1; lastMark = null;
-    renderAll(); saveDraft(); toast("已依陳報日期排好（可按「復原上一步」還原）");
+    renderAll(); saveDraft(); toast("已依陳報日期、番號排好（可按「復原上一步」還原）");
   }
   let dragFrom = -1;
   const clearDrop = () => document.querySelectorAll("#tb tr.drop-above, #tb tr.drop-below, #tb tr.dragging").forEach((t) => t.classList.remove("drop-above", "drop-below", "dragging"));
@@ -712,12 +715,14 @@
     const sh = e.sh, t = sh.text, i0 = t.indexOf("<sheetData>"), i1 = t.indexOf("</sheetData>");
     if (i0 < 0 || i1 < 0) throw new Error("工作表「" + e.name + "」格式不支援");
     const head = []; Array.from(sh.rows.keys()).filter((n) => n <= e.head).sort((a, b) => a - b).forEach((n) => head.push(sh.rawRows[n]));
-    const out = [], n = e.recs.length, on = e.orig.length;
+    const out = [], n = e.recs.length, on = e.orig.length, colSt = {};
+    /* 原檔的欄位預設格式：有些列的這一欄原本沒有儲存格，寫入新資料時要沿用欄位格式，不然會變成沒格式 */
+    (t.match(/<col\b[^>]*>/g) || []).forEach((tag) => { const mn = /\bmin="(\d+)"/.exec(tag), mx = /\bmax="(\d+)"/.exec(tag), st = /\bstyle="(\d+)"/.exec(tag); if (mn && mx && st) for (let k = +mn[1]; k <= +mx[1] && k <= 200; k++) colSt[colName(k)] = st[1]; });
     for (let i = 0; i < n; i++) {
       const rn = e.head + 1 + i, o = e.orig[Math.min(i, on - 1)], r = e.recs[i];
       let cells = "";
       e.cols.forEach((c) => {
-        const ref = c.L + rn, s = o.st[c.L] != null ? ' s="' + o.st[c.L] + '"' : "";
+        const ref = c.L + rn, s = o.st[c.L] != null ? ' s="' + o.st[c.L] + '"' : (colSt[c.L] != null && !/customFormat/.test(o.attrs) ? ' s="' + colSt[c.L] + '"' : "");
         if (c.kind === "formula") { cells += '<c r="' + ref + '"' + s + "><f>" + x(shiftF(c.f, c.fRow, rn)) + "</f></c>"; return; }
         const v = String(r[c.L] == null ? "" : r[c.L]).trim();
         if (v === "") { if (s) cells += '<c r="' + ref + '"' + s + "/>"; return; }
