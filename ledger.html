@@ -79,6 +79,8 @@
   td.x button { margin-left: 4px; }
   td.x button.edr, td.x button.done { padding: 2px 10px; color: var(--fg); }
   td.x button.done { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
+  tr.last td { box-shadow: inset 0 2px 0 var(--xfer), inset 0 -2px 0 var(--xfer); }
+  tr.last td:first-child { box-shadow: inset 6px 0 0 var(--xfer), inset 0 2px 0 var(--xfer), inset 0 -2px 0 var(--xfer); font-weight: 700; }
   tr.editing td { box-shadow: inset 0 -2px 0 var(--accent); }
   td.vw { max-width: 22em; overflow: hidden; text-overflow: ellipsis; }
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 8px 18px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; }
@@ -319,7 +321,7 @@
   }
 
   /* ================= 狀態 ================= */
-  let book = null, fileName = "", fileBuf = null, E = [], cur = 0, undo = [], pre = null, newMark = new Set(), unlock = false, query = "";
+  let book = null, fileName = "", fileBuf = null, E = [], cur = 0, undo = [], pre = null, newMark = new Set(), unlock = false, query = "", lastMark = null, lastCur = null;
   let roster = [], rosterTeam = {};
   const snap = () => JSON.stringify(E.map((e) => e.recs));
   const restore = (s) => { const a = JSON.parse(s); E.forEach((e, i) => { if (a[i]) e.recs = a[i]; }); };
@@ -364,7 +366,7 @@
       book = await loadBook(buf); fileName = name; fileBuf = buf;
       E = book.sheets.map(analyze).filter(Boolean);
       if (!E.length) { book = null; show("找不到登記表：工作表裡要有一列標題同時有「承辦人」和「案類」或「文號」。", "err"); return; }
-      buildRoster(); editIdx = -1; undo = []; pre = null; newMark = new Set(); cur = 0; query = ""; unlock = false;
+      buildRoster(); editIdx = -1; undo = []; pre = null; newMark = new Set(); cur = 0; query = ""; unlock = false; lastMark = null; lastCur = null;
       if (restoreEdits) { try { const o = JSON.parse(restoreEdits); E.forEach((e, i) => { if (o[i] && Array.isArray(o[i])) e.recs = o[i]; }); } catch (e) {} }
       $("#fileInfo").textContent = "已開啟：" + name + "（" + book.sheets.length + " 個工作表，可編輯 " + E.length + " 個）";
       $("#work").hidden = false; $("#expBox").hidden = false; $("#draftBar").hidden = true;
@@ -422,10 +424,21 @@
   /* ================= 畫面 ================= */
   const kindLabel = (e) => e.type === "xfer" ? "移轉" : "破獲";
   function renderAll() {
+    /* 重畫前先記住畫面捲到哪，重畫後放回去（同一個分頁才還原） */
+    const tw0 = $(".tw"), keep = lastCur === cur ? { y: window.scrollY, t: tw0 ? tw0.scrollTop : 0, l: tw0 ? tw0.scrollLeft : 0 } : null;
     $("#tabs").innerHTML = E.map((e, i) => '<button type="button" role="tab" class="tab ' + e.type + '" data-i="' + i + '" aria-selected="' + (i === cur) + '">' + esc(e.name) + "（" + e.recs.length + "）</button>").join("") +
       '<button type="button" role="tab" class="tab stat" data-i="-1" aria-selected="' + (cur === -1) + '">件數預覽</button>';
     if (cur === -1) renderStat(); else renderPane();
     $("#panes").querySelectorAll("input[list]").forEach(() => {});
+    lastCur = cur;
+    if (keep) { const tw = $(".tw"); if (tw) { tw.scrollTop = keep.t; tw.scrollLeft = keep.l; } window.scrollTo(window.scrollX, keep.y); }
+  }
+  /* 標記「上次操作到這一列」，換列、重畫都還在 */
+  function markLast(i) {
+    const e = E[cur]; if (!e) return;
+    lastMark = i == null || i < 0 ? null : e.name + "|" + i;
+    document.querySelectorAll("#tb tr.last").forEach((x) => x.classList.remove("last"));
+    if (lastMark) { const tr = $('#tb tr[data-i="' + i + '"]'); if (tr) tr.classList.add("last"); }
   }
   $("#tabs").addEventListener("click", (ev) => { const b = ev.target.closest(".tab"); if (!b) return; cur = +b.dataset.i; query = ""; editIdx = -1; renderAll(); });
 
@@ -453,7 +466,7 @@
   async function copyDoc(span) {
     const td = span.closest("td"), tr = td.closest("tr"), e = E[cur], t = String(e.recs[+tr.dataset.i][td.dataset.doc] || "").trim();
     const ok = await copyText(t);
-    document.querySelectorAll("#tb tr.copied").forEach((x) => x.classList.remove("copied")); tr.classList.add("copied");
+    document.querySelectorAll("#tb tr.copied").forEach((x) => x.classList.remove("copied")); tr.classList.add("copied"); markLast(+tr.dataset.i);
     toast(ok ? "已複製文號 " + t : "複製失敗，請手動選取");
   }
   /* 每一列平常只顯示文字（文號點一下複製）；按列尾的「✎ 修改」才變成輸入框 */
@@ -461,12 +474,13 @@
   function refreshRow(i) { const e = E[cur], tr = $('#tb tr[data-i="' + i + '"]'); if (tr && e && e.recs[i]) { const t = document.createElement("tbody"); t.innerHTML = rowHtml(e, i); tr.replaceWith(t.firstElementChild); } }
   function startEdit(i) {
     const old = editIdx; editIdx = i; if (old >= 0 && old !== i) refreshRow(old);
+    lastMark = E[cur].name + "|" + i; document.querySelectorAll("#tb tr.last").forEach((x) => x.classList.remove("last"));
     refreshRow(i); const f = $('#tb tr[data-i="' + i + '"] input:not([readonly])'); if (f) { f.focus(); f.select(); }
   }
   function finishEdit() { const old = editIdx; editIdx = -1; if (old >= 0) refreshRow(old); }
   function rowHtml(e, i) {
     const r = e.recs[i], jc = e.cols.find((c) => c.name === "管轄"), ed = i === editIdx;
-    let h = '<tr data-i="' + i + '" class="' + (newMark.has(e.name + "|" + i) ? "new " : "") + (ed ? "editing" : "") + '"><td class="ro">' + (i + 1) + "</td>";
+    let h = '<tr data-i="' + i + '" class="' + (newMark.has(e.name + "|" + i) ? "new " : "") + (lastMark === e.name + "|" + i ? "last " : "") + (ed ? "editing" : "") + '"><td class="ro">' + (i + 1) + "</td>";
     e.cols.forEach((c) => {
       if (!c.show) return;
       if (c.kind === "formula") { h += '<td class="ro" data-f="' + c.L + '">' + esc(evalF(e, c, i, r)) + "</td>"; return; }
@@ -500,7 +514,7 @@
     return val;
   }
   const panes = $("#panes");
-  panes.addEventListener("focusin", (ev) => { if (ev.target.matches("td input")) pre = snap(); });
+  panes.addEventListener("focusin", (ev) => { if (ev.target.matches("td input")) { pre = snap(); const tr = ev.target.closest("tr"); if (tr) markLast(+tr.dataset.i); } });
   panes.addEventListener("change", (ev) => {
     const inp = ev.target; const tr = inp.closest("tr"); if (!tr) return;
     if (inp.id === "unlock") return;
@@ -527,7 +541,9 @@
       const tr = del.closest("tr"), i = +tr.dataset.i, r = e.recs[i];
       const wc = e.cols.find((c) => c.name === "承辦人"), cc = e.cols.find((c) => /案號|文號/.test(c.name));
       if (e.type === "xfer" && !confirm("確定要刪除移轉卷第 " + (i + 1) + " 列嗎？\n" + (wc ? r[wc.L] : "") + "　" + (cc ? r[cc.L] : "") + "\n（刪除後可按「復原上一步」救回）")) return;
-      pushUndo(snap()); e.recs.splice(i, 1); newMark = new Set(); editIdx = -1; renderAll(); saveDraft();
+      pushUndo(snap()); e.recs.splice(i, 1); newMark = new Set(); editIdx = -1;
+      lastMark = e.recs.length ? e.name + "|" + Math.min(i, e.recs.length - 1) : null;   /* 標在刪掉後遞補上來的那一列 */
+      renderAll(); saveDraft();
     }
   });
   panes.addEventListener("keydown", (ev) => { if ((ev.key === "Enter" || ev.key === " ") && ev.target.classList && ev.target.classList.contains("docc")) { ev.preventDefault(); copyDoc(ev.target); } });
@@ -556,7 +572,7 @@
   });
   const blankRec = (e) => { const v = {}; e.cols.forEach((c) => { if (c.kind !== "formula") v[c.L] = ""; }); return v; };
   function addRow(e, focusL) {
-    e.recs.push(blankRec(e)); const i = e.recs.length - 1; query = ""; editIdx = i; renderAll(); saveDraft();
+    e.recs.push(blankRec(e)); const i = e.recs.length - 1; query = ""; editIdx = i; lastMark = e.name + "|" + i; renderAll(); saveDraft();
     const tr = $('#tb tr[data-i="' + i + '"]'); if (!tr) return;
     const first = focusL ? tr.querySelector('input[data-c="' + focusL + '"]') : tr.querySelector("input:not([readonly])");
     if (first) { first.focus(); tr.scrollIntoView({ block: "nearest" }); }
