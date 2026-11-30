@@ -470,12 +470,12 @@
     e.cols.forEach((c) => {
       if (!c.show) return;
       if (c.kind === "formula") { h += '<td class="ro" data-f="' + c.L + '">' + esc(evalF(e, c, i, r)) + "</td>"; return; }
-      if (!ed) {
+      if (!ed && c.name !== "逾期提醒") {   /* 逾期提醒平常就是輸入格，逾期了直接打 */
         const v = String(r[c.L] == null ? "" : r[c.L]).trim();
         h += c.name === "文號" && v ? '<td data-doc="' + c.L + '">' + docInner(v) + "</td>" : '<td class="vw" title="' + esc(v) + '">' + esc(v) + "</td>"; return;
       }
       const lock = jc && c.L === jc.L && !unlock;
-      h += '<td><input type="text" data-c="' + c.L + '" value="' + esc(r[c.L] || "") + '" spellcheck="false" autocomplete="off"' + (c.name === "承辦人" ? ' list="dlWho"' : c.kind === "text" && document.getElementById ? ' list="dl' + c.L + '"' : "") + (lock ? ' readonly class="lock" title="已鎖住，勾選上方「要修改管轄」才能改"' : "") + (c.kind === "date" ? ' placeholder="yyyy/mm/dd" style="width:8.5em"' : c.kind === "num" ? ' inputmode="numeric" style="width:9em"' : c.name === "E化案號" ? ' style="width:12em"' : "") + "></td>";
+      h += '<td><input type="text" data-c="' + c.L + '" value="' + esc(r[c.L] || "") + '" spellcheck="false" autocomplete="off"' + (c.name === "承辦人" ? ' list="dlWho"' : c.kind === "text" && document.getElementById ? ' list="dl' + c.L + '"' : "") + (lock ? ' readonly class="lock" title="已鎖住，勾選上方「要修改管轄」才能改"' : "") + (c.kind === "date" ? ' placeholder="yyyy/mm/dd" style="width:8.5em"' : c.kind === "num" ? ' inputmode="numeric" style="width:9em"' : c.name === "E化案號" ? ' style="width:12em"' : c.name === "逾期提醒" ? ' style="width:6.5em"' : "") + "></td>";
     });
     return h + '<td class="x">' + (ed ? '<button type="button" class="done" title="改好了（Enter 也可以）">完成</button>' : '<button type="button" class="edr" title="修改這一列">✎ 修改</button>') + '<button type="button" class="del" title="刪除這一列">×</button></td></tr>';
   }
@@ -536,7 +536,7 @@
     ev.preventDefault();
     ev.target.dispatchEvent(new Event("change", { bubbles: true }));
     const ins = Array.from(ev.target.closest("tr").querySelectorAll("td input:not([readonly])")), k = ins.indexOf(ev.target);
-    if (k >= 0 && k < ins.length - 1) { ins[k + 1].focus(); ins[k + 1].select(); } else finishEdit();
+    if (k >= 0 && k < ins.length - 1) { ins[k + 1].focus(); ins[k + 1].select(); } else if (+ev.target.closest("tr").dataset.i === editIdx) finishEdit(); else ev.target.blur();
   });
   panes.addEventListener("paste", (ev) => {
     const t = ev.target; if (!t.matches || !t.matches("td input") || t.readOnly) return;
