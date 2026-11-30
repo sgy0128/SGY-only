@@ -142,6 +142,15 @@
 </style>
 <style>
   #lkBox > summary { cursor: pointer; }
+  #lkBox #lkIn { flex: 1; min-width: 260px; max-width: 520px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: 1rem ui-monospace, Consolas, monospace; }
+  #lkBox .ans { margin-top: 12px; padding: 14px 16px; border-radius: 10px; border: 1px solid var(--line); background: #e6f6ee; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+  :root[data-theme="dark"] #lkBox .ans { background: #12301f; }
+  #lkBox .ans.xf { background: #ffe9cc; color: #7c3a05; }
+  :root[data-theme="dark"] #lkBox .ans.xf { background: #4a2d0c; color: #fcd9a0; }
+  #lkBox .ans.miss { background: #fdecec; color: #c62828; }
+  :root[data-theme="dark"] #lkBox .ans.miss { background: #3a1f24; color: #ff8a80; }
+  #lkBox .ans .nm { font-size: 1.6rem; font-weight: 800; }
+  #lkBox .ans .ex { font-size: .88rem; opacity: .85; }
   #lkBox textarea { width: 100%; min-height: 120px; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: .85rem/1.45 ui-monospace, Consolas, "Microsoft JhengHei", monospace; resize: vertical; white-space: pre; overflow: auto; }
   #lkBox .sum { padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); margin-top: 10px; }
   #lkBox .sum.warn { background: #fff1c2; color: #7a5a00; }
@@ -436,9 +445,8 @@
 
   <details class="box" id="lkBox">
     <summary><h2 style="display:inline">5. 案號查承辦人</h2></summary>
-    <p class="hint">把案號貼在下面（一行一個；整張表格貼上也可以，每一行會自動抓出裡面的案號），就會顯示承辦人。資料只在瀏覽器內處理。</p>
-    <textarea id="lkIn" spellcheck="false" placeholder="在這裡按 Ctrl + V 貼上案號，例如：&#10;Z115119AD1P1DYH&#10;Z115119AD1O1F77"></textarea>
-    <div class="row" style="margin-top:6px"><button type="button" id="lkFromB" title="把上面「4. 重複比對」B 表裡貼的內容帶進來">帶入 B 表的案號</button><button type="button" id="lkClearIn">清除</button></div>
+    <p class="hint">填入一個案號，就會顯示該案號的實際承辦人（貼上整行或整列也可以，會自動抓出裡面的案號）。資料只在瀏覽器內處理。</p>
+    <div class="row" style="margin-top:8px"><input id="lkIn" type="text" spellcheck="false" autocomplete="off" placeholder="貼上或輸入案號，例如：Z115119AD1P1DYH"><button type="button" id="lkClearIn">清除</button></div>
     <div class="srcs">
       <span><b>查詢來源：</b></span>
       <label class="chk"><input type="checkbox" id="lkSrcPage" checked>本頁登記的資料（<span id="lkNPage">0</span> 筆）</label>
@@ -452,11 +460,6 @@
     </div>
     <p class="hint" id="lkFileInfo"></p>
     <div class="sum" id="lkSum" hidden></div>
-    <div class="row" id="lkBtns" style="margin-top:8px" hidden>
-      <button type="button" id="lkCopy2">複製「案號＋承辦人」</button>
-      <button type="button" id="lkCopy1">只複製承辦人欄</button>
-      <label class="chk">顯示：<select id="lkFilter"><option value="all">全部</option><option value="ok">只看一般</option><option value="xfer">只看移轉</option><option value="miss">只看找不到的</option></select></label>
-    </div>
     <div id="lkMsg" class="hint"></div>
     <div id="lkOut"></div>
   </details>
@@ -2179,12 +2182,12 @@
       const m = new Map();
       pages.forEach((r, i) => {
         if (r.skip || !r.code) return; const k = norm(r.code); if (!m.has(k)) m.set(k, []);
-        m.get(k).push(r.type === "xfer" ? { who: r.realWho || "（未填）", extra: "管轄：" + (r.who || "？"), src: "本頁第 " + (i + 1) + " 頁", kind: "xfer" } : { who: r.who || "（未填）", extra: r.sticky && r.realWho ? "實際：" + r.realWho : "", src: "本頁第 " + (i + 1) + " 頁" });
+        m.get(k).push(r.type === "xfer" ? { act: r.realWho || "", who: r.realWho || "（未填）", extra: "管轄：" + (r.who || "？"), src: "本頁第 " + (i + 1) + " 頁", kind: "xfer" } : { act: r.sticky && r.realWho ? r.realWho : r.who || "", who: r.who || "（未填）", extra: r.sticky && r.realWho ? "實際：" + r.realWho : "", src: "本頁第 " + (i + 1) + " 頁" });
       });
       return m;
     }
     function ledgerMap() { try { const o = JSON.parse(lsGet(K_IDX) || "null"); const m = new Map(); (o && o.items || []).forEach((x) => { if (!m.has(x[0])) m.set(x[0], []); m.get(x[0]).push({ who: x[1] || "（未填）", extra: "管轄：" + (x[2] || "？"), src: "登記頁「" + x[3] + "」", kind: "xfer" }); }); return { m, n: (o && o.items || []).length, name: o && o.name }; } catch (e) { return { m: new Map(), n: 0 }; } }
-    function fileMap() { const st = loadStore(), m = new Map(); st.items.forEach((x) => { const k = x[0]; if (!m.has(k)) m.set(k, []); const xf = x[4] === "xfer"; m.get(k).push({ who: x[1] || "（未填）", extra: xf ? "管轄：" + (x[5] || "？") : x[2] && x[2] !== x[1] ? "實際：" + x[2] : "", src: x[3], kind: xf ? "xfer" : "cap" }); }); return { m, n: st.items.length, files: st.files }; }
+    function fileMap() { const st = loadStore(), m = new Map(); st.items.forEach((x) => { const k = x[0]; if (!m.has(k)) m.set(k, []); const xf = x[4] === "xfer"; m.get(k).push({ act: x[2] || x[1] || "", who: x[1] || "（未填）", extra: xf ? "管轄：" + (x[5] || "？") : x[2] && x[2] !== x[1] ? "實際：" + x[2] : "", src: x[3], kind: xf ? "xfer" : "cap" }); }); return { m, n: st.items.length, files: st.files }; }
     function sources() {
       const pm = pageMap(), lm = ledgerMap(), fm = fileMap();
       $("#lkNPage").textContent = Array.from(pm.values()).reduce((n, a) => n + a.length, 0); $("#lkNLedger").textContent = lm.n; $("#lkNFile").textContent = fm.n;
@@ -2202,42 +2205,26 @@
       });
       return { out, skipped };
     }
-    let rowsRes = [];
+    let cur = null;
     function run() {
-      const text = $("#lkIn").value, { out, skipped } = extract(text), S = sources();
-      const use = { p: $("#lkSrcPage").checked, l: $("#lkSrcLedger").checked, f: $("#lkSrcFile").checked };
-      rowsRes = out.map((code) => {
-        let hits = []; if (use.p) hits = hits.concat(S.pm.get(code) || []); if (use.l) hits = hits.concat(S.lm.m.get(code) || []); if (use.f) hits = hits.concat(S.fm.m.get(code) || []);
-        return { code, hits };
-      });
-      const sum = $("#lkSum"), btns = $("#lkBtns");
-      if (!out.length) { sum.hidden = true; btns.hidden = true; $("#lkOut").innerHTML = ""; if (text.trim()) { sum.hidden = false; sum.className = "sum warn"; sum.textContent = "沒有在貼上的內容裡找到案號。"; } return; }
-      const kindOf = (rr) => { if (!rr.hits.length) return "miss"; const xs = rr.hits.filter((h) => h.kind === "xfer").length; return xs === rr.hits.length ? "xfer" : xs ? "mix" : "ok"; };
-      const nOk = rowsRes.filter((x) => kindOf(x) === "ok").length, nX = rowsRes.filter((x) => kindOf(x) === "xfer").length, nMix = rowsRes.filter((x) => kindOf(x) === "mix").length, nMiss = rowsRes.filter((x) => kindOf(x) === "miss").length;
-      const multi = rowsRes.filter((x) => new Set(x.hits.map((h) => h.who)).size > 1).length;
-      sum.hidden = false; btns.hidden = false; sum.className = "sum" + (nMiss || multi || nMix ? " warn" : "");
-      sum.textContent = "共 " + out.length + " 個案號：一般（有承辦人）" + nOk + " 個、移轉 " + nX + " 個" + (nMix ? "、同時有一般和移轉 " + nMix + " 個" : "") + "、找不到 " + nMiss + " 個。" + (multi ? " 有 " + multi + " 個對到不同的承辦人（標黃色），請自己確認。" : "") + (skipped ? " 另有 " + skipped + " 行沒有案號，已略過。" : "") + (!S.pm.size && !S.lm.n && !S.fm.n ? " 目前沒有任何查詢來源，請先載入對照檔或到上方登記資料。" : "");
-      const flt = $("#lkFilter").value;
-      let h = '<div class="tw"><table><thead><tr><th>#</th><th>類別</th><th>案號</th><th>承辦人</th><th>備註</th><th>來源</th></tr></thead><tbody>';
-      rowsRes.forEach((rr, i) => {
-        const kd = kindOf(rr); if (flt !== "all" && flt !== kd && !(flt === "xfer" && kd === "mix")) return;
-        const whos = Array.from(new Set(rr.hits.map((x) => x.who))), ex = Array.from(new Set(rr.hits.map((x) => x.extra).filter(Boolean))), src = Array.from(new Set(rr.hits.map((x) => x.src)));
-        const badge = kd === "miss" ? '<span class="bd miss">找不到</span>' : kd === "xfer" ? '<span class="bd xf">移轉</span>' : kd === "mix" ? '<span class="bd xf">移轉</span><span class="bd ok">一般</span>' : '<span class="bd ok">一般</span>';
-        h += '<tr class="' + (kd === "miss" ? "miss" : kd === "xfer" || kd === "mix" ? "xfer" : whos.length > 1 ? "multi" : "okr") + (whos.length > 1 ? " multi2" : "") + '"><td class="ln">' + (i + 1) + "</td><td>" + badge + "</td><td>" + esc(rr.code) + '</td><td class="who">' + (rr.hits.length ? esc(whos.join("／")) : "—") + "</td><td>" + esc(ex.join("；")) + '</td><td class="mute">' + esc(src.slice(0, 3).join("、") + (src.length > 3 ? " …" : "")) + "</td></tr>";
-      });
-      $("#lkOut").innerHTML = h + "</tbody></table></div>";
-      rowsRes.forEach((rr) => { rr.kind = kindOf(rr); });
+      const text = $("#lkIn").value, { out } = extract(text), S = sources(), sum = $("#lkSum");
+      cur = null; sum.hidden = true; $("#lkOut").innerHTML = "";
+      if (!out.length) { if (text.trim()) { sum.hidden = false; sum.className = "sum warn"; sum.textContent = "沒有在輸入的內容裡找到案號。"; } return; }
+      const code = out[0], use = { p: $("#lkSrcPage").checked, l: $("#lkSrcLedger").checked, f: $("#lkSrcFile").checked };
+      let hits = []; if (use.p) hits = hits.concat(S.pm.get(code) || []); if (use.l) hits = hits.concat(S.lm.m.get(code) || []); if (use.f) hits = hits.concat(S.fm.m.get(code) || []);
+      const names = Array.from(new Set(hits.map((h) => h.act || h.who).filter((w) => w && w !== "（未填）")));
+      const xf = hits.length && hits.every((h) => h.kind === "xfer"), jur = Array.from(new Set(hits.map((h) => h.extra).filter((e) => /^管轄/.test(e)))), src = Array.from(new Set(hits.map((h) => h.src)));
+      let h;
+      if (!hits.length) { h = '<div class="ans miss"><span class="bd miss">找不到</span><span>' + esc(code) + " 沒有對到任何資料" + (!S.pm.size && !S.lm.n && !S.fm.n ? "（目前沒有任何查詢來源，請先載入對照檔或到上方登記資料）" : "") + "</span></div>"; }
+      else if (!names.length) { h = '<div class="ans miss"><span class="bd miss">未填</span><span>' + esc(code) + " 有資料，但承辦人欄是空的</span></div>"; }
+      else { cur = names.join("／"); h = '<div class="ans' + (xf ? " xf" : "") + '"><span class="bd ' + (xf ? "xf" : "ok") + '">' + (xf ? "移轉" : "一般") + '</span><span class="nm">' + esc(cur) + '</span><span class="ex">' + esc(code) + (jur.length ? "　" + esc(jur.join("；")) : "") + (names.length > 1 ? "　⚠ 對到不同的人，請自己確認" : "") + "　來源：" + esc(src.slice(0, 3).join("、") + (src.length > 3 ? " …" : "")) + '</span><button type="button" id="lkCopy1">複製承辦人</button></div>'; }
+      $("#lkOut").innerHTML = h;
+      const b = $("#lkCopy1"); if (b) b.addEventListener("click", () => copyT(cur, "承辦人「" + cur + "」"));
     }
     async function copyT(t, what) { try { await navigator.clipboard.writeText(t); } catch (e) { const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); } catch (x) {} a.remove(); } note("已複製" + what + "。"); }
-    const whoOf = (r) => r.hits.length ? Array.from(new Set(r.hits.map((x) => x.who))).join("／") : "找不到";
-    const kLabel = (r) => r.kind === "miss" ? "找不到" : r.kind === "xfer" ? "移轉" : r.kind === "mix" ? "移轉＋一般" : "一般";
-    const whoMark = (r) => r.kind === "xfer" || r.kind === "mix" ? "【移轉】" + whoOf(r) + "（" + Array.from(new Set(r.hits.map((x) => x.extra).filter((e) => /^管轄/.test(e)))).join("；") + "）" : whoOf(r);
-    $("#lkCopy2").addEventListener("click", () => copyT(rowsRes.map((r) => r.code + "\t" + whoOf(r) + "\t" + kLabel(r)).join("\n"), "「案號＋承辦人＋類別」（" + rowsRes.length + " 列）"));
-    $("#lkCopy1").addEventListener("click", () => copyT(rowsRes.map(whoMark).join("\n"), "承辦人欄（" + rowsRes.length + " 列，移轉的會寫「【移轉】」，順序和上面的表一樣）"));
-    $("#lkFromB").addEventListener("click", () => { const b = $("#bText"); if (!b || !b.value.trim()) { note("上面「4. 重複比對」的 B 表還沒有貼東西。"); return; } $("#lkIn").value = b.value; run(); });
     $("#lkClearIn").addEventListener("click", () => { $("#lkIn").value = ""; run(); });
     let lt; $("#lkIn").addEventListener("input", () => { clearTimeout(lt); lt = setTimeout(run, 200); });
-    ["lkSrcPage", "lkSrcLedger", "lkSrcFile", "lkFilter"].forEach((id) => $("#" + id).addEventListener("change", run));
+    ["lkSrcPage", "lkSrcLedger", "lkSrcFile"].forEach((id) => $("#" + id).addEventListener("change", run));
     $("#lkBox").addEventListener("toggle", () => { if ($("#lkBox").open) { sources(); run(); } });
     new MutationObserver(() => { clearTimeout(lt); lt = setTimeout(() => { if ($("#lkBox").open) { sources(); run(); } }, 300); }).observe($("#tbl tbody"), { childList: true });
     sources();
