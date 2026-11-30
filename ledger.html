@@ -117,15 +117,12 @@
   <section class="box" id="cloudBox">
     <h2>雲端同步（選用，Firebase）</h2>
     <div class="row">
-      <label class="chk" style="gap:8px">同步密碼<input id="cloudPw" type="password" autocomplete="off" spellcheck="false" placeholder="自己訂，至少 4 個字" style="width:190px"></label>
-      <button id="cloudOn" type="button">啟用 / 更新密碼</button>
       <button id="cloudLoad" type="button" disabled>載入雲端版本</button>
-      <button id="cloudOff" type="button">停用此瀏覽器的同步</button>
       <button id="cloudDel" type="button">刪除雲端上的登記表</button>
     </div>
     <div id="cloudBar" class="banner" style="margin-top:10px" hidden></div>
     <p class="hint" id="cloudInfo"></p>
-    <p class="hint">啟用後，開啟的登記表和你的修改會「用這個密碼加密」之後才存到 Firebase（文件 sgy/ledger），別人即使拿到資料也看不到內容；換電腦或手機時輸入同一個密碼就能接著編輯、匯出。密碼只存在這個瀏覽器，忘記就解不開雲端的資料，只能刪掉重傳。兩個地方同時編輯時，以最後存的為準。</p>
+    <p class="hint">開啟登記表 Excel 後會自動存到 Firebase（文件 sgy/ledger），之後你的每次修改也會同步；換電腦或手機打開這頁就會自動載入最新版本，接著編輯、匯出。兩個地方同時編輯時，以最後存的為準。</p>
   </section>
 
   <div id="msg" role="status"></div>
@@ -657,24 +654,11 @@
   });
   window.addEventListener("beforeunload", (ev) => { if (book && undo.length) { ev.preventDefault(); ev.returnValue = ""; } });
   /* ================= 雲端同步（Firestore，內容用密碼加密後才上傳） ================= */
-  const K_PW = "pdf-ledger-cloudpw", CID = Math.random().toString(36).slice(2);
-  const cl = { pw: lsGet(K_PW) || "", salt: "", key: null, at: 0, ok: false, timer: 0, mute: 0, pending: null, unsub: null };
+  const CID = Math.random().toString(36).slice(2);
+  const cl = { at: 0, ok: false, timer: 0, mute: 0, pending: null, unsub: null };
   const hhmm = () => { const d = new Date(); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
   const cinfo = (t, cls) => { const e = $("#cloudInfo"); e.textContent = t; e.style.color = cls === "bad" ? "var(--danger)" : ""; };
   const apiReady = () => new Promise((res) => { if (window.__cloudLoaded) res(window.__cloudApi); else window.addEventListener("cloud-ready", () => res(window.__cloudApi), { once: true }); });
-  const u8b64 = (u8) => toB64(u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength));
-  async function ckey(saltB64) {
-    if (cl.key && cl.salt === saltB64) return cl.key;
-    const km = await crypto.subtle.importKey("raw", enc.encode(cl.pw), "PBKDF2", false, ["deriveKey"]);
-    cl.key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: new Uint8Array(fromB64(saltB64)), iterations: 150000, hash: "SHA-256" }, km, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
-    cl.salt = saltB64; return cl.key;
-  }
-  async function cseal(obj) {
-    const salt = cl.salt || u8b64(crypto.getRandomValues(new Uint8Array(16))), key = await ckey(salt), iv = crypto.getRandomValues(new Uint8Array(12));
-    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(JSON.stringify(obj))));
-    return { v: 1, salt, iv: u8b64(iv), ct: u8b64(ct) };
-  }
-  async function copen(d) { const key = await ckey(d.salt); return JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(fromB64(d.iv)) }, key, fromB64(d.ct)))); }
   const rulesMsg = (e) => e && e.code === "permission-denied"
     ? "Firebase 規則不允許存取 sgy/ledger。請到 Firebase 主控台 → Firestore Database → 規則，在 match /databases/{database}/documents 裡加入：match /sgy/ledger { allow read, write: if true; }（和你另外兩份一樣），按發布。"
     : "雲端連線失敗（" + (e && e.message ? e.message : e) + "），目前只存在本機。";
@@ -685,10 +669,10 @@
   async function cloudPush() {
     if (!book || !cl.ok) return;
     try {
-      const api = await apiReady(), sealed = await cseal({ name: fileName, xlsx: toB64(fileBuf), edits: E.map((e) => e.recs) });
-      if (sealed.ct.length > 950000) { cinfo("登記表太大（超過 Firestore 單一文件 1 MB 的上限），無法同步。", "bad"); return; }
-      const at = Date.now(); await api.set(Object.assign(sealed, { updatedAt: at, by: CID }));
-      cl.at = at; $("#cloudLoad").disabled = false; cinfo("☁ 已同步 " + hhmm() + "（已加密）");
+      const api = await apiReady(), data = JSON.stringify({ name: fileName, xlsx: toB64(fileBuf), edits: E.map((e) => e.recs) });
+      if (data.length > 950000) { cinfo("登記表太大（超過 Firestore 單一文件 1 MB 的上限），無法同步。", "bad"); return; }
+      const at = Date.now(); await api.set({ v: 0, data, updatedAt: at, by: CID });
+      cl.at = at; $("#cloudLoad").disabled = false; cinfo("☁ 已同步 " + hhmm());
     } catch (e) { cinfo(rulesMsg(e), "bad"); }
   }
   async function applyCloud(p, at) {
@@ -710,39 +694,28 @@
     if (!d || d.by === CID || (d.updatedAt || 0) <= cl.at) return;
     const a = document.activeElement;
     if (a && a.matches && a.matches("td input")) { cl.pending = d; return; }
-    try { const p = await copen(d); await applyCloud(p, d.updatedAt); show("已從雲端更新（另一個視窗或裝置修改了登記表）。"); } catch (e) { cinfo("收到雲端更新，但解不開（密碼不一致？）。", "bad"); }
+    try { const p = JSON.parse(d.data); await applyCloud(p, d.updatedAt); show("已從雲端更新（另一個視窗或裝置修改了登記表）。"); } catch (e) { cinfo("收到雲端更新，但讀不懂內容。", "bad"); }
   }
   document.addEventListener("focusout", () => { if (cl.pending) { const d = cl.pending; cl.pending = null; setTimeout(() => remoteChange(d), 0); } });
   async function cloudStart() {
-    cl.ok = false; clearTimeout(cl.timer); cl.key = null; cl.salt = ""; cl.at = 0; $("#cloudLoad").disabled = true; $("#cloudBar").hidden = true;
-    if (cl.unsub) { try { cl.unsub(); } catch (e) {} cl.unsub = null; }
-    $("#cloudPw").value = cl.pw ? "●●●●●●" : "";
-    if (!cl.pw) { cinfo("尚未啟用。設定同步密碼後，登記表會加密存到你的 Firebase。"); return; }
-    if (!(window.crypto && crypto.subtle)) { cinfo("這個瀏覽器環境不支援加密（需要 https 或本機檔案），無法啟用同步。", "bad"); return; }
+    cl.ok = false; clearTimeout(cl.timer); cl.at = 0; $("#cloudLoad").disabled = true; $("#cloudBar").hidden = true;
     cinfo("連線雲端中…");
     const api = await apiReady(); if (!api) { cinfo("雲端載入失敗（" + (window.__cloudErr || "網路") + "），目前只存在本機。", "bad"); return; }
     let d; try { d = await api.get(); } catch (e) { cinfo(rulesMsg(e), "bad"); return; }
     if (d) {
-      let p; try { p = await copen(d); } catch (e) { cinfo("密碼不對，或雲端資料已損毀。", "bad"); return; }
-      cl.salt = d.salt; cl.ok = true; cl.at = d.updatedAt || 0; $("#cloudLoad").disabled = false;
+      let p; try { p = JSON.parse(d.data); } catch (e) { cinfo("雲端的資料讀不懂（可能是舊版加密過的），可以按「刪除雲端上的登記表」後重新上傳。", "bad"); return; }
+      cl.ok = true; cl.at = d.updatedAt || 0; $("#cloudLoad").disabled = false;
       let draft = null; try { draft = JSON.parse(lsGet(K_ORIG) || "null"); } catch (e) {}
       if (book) cloudAsk(p, d);
       else if (draft && draft.at > cl.at && lsGet(K_EDIT)) { cinfo("這台瀏覽器有比雲端更新的未存內容，請在上方選擇「還原上次的內容」，或按「載入雲端版本」。"); }
       else await applyCloud(p, cl.at);
-    } else { cl.ok = true; cinfo("雲端還沒有資料。" + (book ? "" : "開啟登記表 Excel 後會自動加密上傳。")); if (book) cloudPush(); }
+    } else { cl.ok = true; cinfo("雲端還沒有資料。" + (book ? "" : "開啟登記表 Excel 後會自動上傳。")); if (book) cloudPush(); }
     try { cl.unsub = api.listen((x, pend) => { if (!pend) remoteChange(x); }, () => {}); } catch (e) {}
   }
-  $("#cloudOn").addEventListener("click", () => {
-    const v = $("#cloudPw").value; if (v === "●●●●●●") { cloudStart(); return; }
-    if (v.length < 4) { cinfo("密碼至少 4 個字。", "bad"); return; }
-    cl.pw = v; lsSet(K_PW, v); cloudStart();
-  });
-  $("#cloudPw").addEventListener("focus", (e) => { if (e.target.value === "●●●●●●") e.target.value = ""; });
   $("#cloudLoad").addEventListener("click", async () => {
-    try { const api = await apiReady(), d = await api.get(); if (!d) { cinfo("雲端沒有資料。"); return; } await applyCloud(await copen(d), d.updatedAt); }
-    catch (e) { cinfo(e && e.code ? rulesMsg(e) : "載入失敗：密碼不對或資料損毀。", "bad"); }
+    try { const api = await apiReady(), d = await api.get(); if (!d) { cinfo("雲端沒有資料。"); return; } await applyCloud(JSON.parse(d.data), d.updatedAt); }
+    catch (e) { cinfo(e && e.code ? rulesMsg(e) : "載入失敗：資料讀不懂。", "bad"); }
   });
-  $("#cloudOff").addEventListener("click", () => { cl.pw = ""; lsDel(K_PW); cloudStart(); });
   $("#cloudDel").addEventListener("click", async () => {
     if (!confirm("確定要刪除雲端上的登記表嗎？（只刪雲端，這台瀏覽器裡的內容和匯出的 Excel 不受影響）")) return;
     try { const api = await apiReady(); await api.del(); cl.at = 0; $("#cloudLoad").disabled = true; cinfo("已刪除雲端上的登記表。"); } catch (e) { cinfo(rulesMsg(e), "bad"); }
