@@ -51,7 +51,7 @@
   .stats b { font-size: 1.15rem; }
   .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: .82rem; color: var(--muted); margin-bottom: 10px; }
   .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; border: 1px solid; }
-  #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; max-height: 360px; overflow-y: auto; padding: 2px; }
+  #grid { display: grid; grid-template-columns: repeat(var(--cols, 10), minmax(0, 1fr)); gap: 6px; max-height: 360px; overflow-y: auto; padding: 2px; }
   .chip { padding: 5px 0; text-align: center; border-radius: 6px; border: 1px solid; font-size: .88rem;
     font-variant-numeric: tabular-nums; cursor: pointer; user-select: none; background: transparent; }
   .chip.file { color: var(--have); background: var(--have-bg); border-color: var(--have); cursor: default; }
@@ -72,6 +72,9 @@
   #msg.show { display: block; }
   #msg.err { background: var(--miss-bg); color: var(--miss); }
   .hint { color: var(--muted); font-size: .82rem; }
+  .scbox { margin-top: 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 8px; }
+  .scbox .row { align-items: flex-end; }
+  .chip { overflow: hidden; }
   .theme-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line);
     border-radius: 999px; background: var(--panel); color: var(--fg); font: inherit; font-size: .85rem; cursor: pointer; white-space: nowrap; }
   .theme-btn:hover { border-color: var(--accent); }
@@ -126,6 +129,17 @@
         </select>
       </label>
       <label id="rxWrap" hidden>規則，第一個括號為流水號<input id="rx" type="text" value="(\d+)" spellcheck="false"></label>
+    </div>
+    <div class="scbox">
+      <div class="row">
+        <label>從「流水號管制表」帶入月份（自動填入起始號 1 與結束號）
+          <select id="scMonth"><option value="">不使用</option></select>
+        </label>
+        <label>核對表每列顯示個數
+          <select id="cols"><option>5</option><option>8</option><option>10</option><option>12</option><option>15</option><option>20</option><option>25</option><option>30</option></select>
+        </label>
+      </div>
+      <p class="hint" id="scHint"></p>
     </div>
     <p class="hint" id="exTxt"></p>
   </section>
@@ -196,12 +210,13 @@
   /* 設定的儲存與讀取（失敗時忽略） */
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify({ start: $("#start").value, end: $("#end").value,
-      pad: $("#pad").value, mode: $("#mode").value, rx: $("#rx").value, manual: Array.from(manual) })); } catch (e) {}
+      pad: $("#pad").value, mode: $("#mode").value, rx: $("#rx").value, manual: Array.from(manual), cols: $("#cols").value, scm: $("#scMonth").value })); } catch (e) {}
   }
   function load() {
     try { var s = JSON.parse(localStorage.getItem(KEY) || "null"); if (!s) return;
       $("#start").value = s.start; $("#end").value = s.end; $("#pad").value = s.pad;
-      $("#mode").value = s.mode; $("#rx").value = s.rx; manual = new Set(s.manual || []); } catch (e) {}
+      $("#mode").value = s.mode; $("#rx").value = s.rx; manual = new Set(s.manual || []);
+      if (s.cols) $("#cols").value = s.cols; if (s.scm && $("#scMonth").querySelector('option[value="' + s.scm + '"]')) $("#scMonth").value = s.scm; } catch (e) {}
   }
 
   function cfg() {
@@ -348,6 +363,7 @@
       if (st === "file") haveN++; else if (st === "tick") tickN++; else missing.push(n);
       html.push('<button class="chip ' + st + '" data-n="' + n + '" aria-label="' + fmt(n, c.pad) + '">' + fmt(n, c.pad) + '</button>');
     }
+    $("#grid").style.setProperty("--cols", $("#cols").value || 10);
     $("#grid").innerHTML = html.join("");
     var total = c.b - c.a + 1;
     $("#stats").innerHTML = '<span>範圍共 <b>' + total + '</b> 個</span><span>有檔案 <b>' + haveN + '</b></span>' +
@@ -492,6 +508,43 @@
     finally { btn.textContent = "依流水號合併並下載"; render(); }
   });
 
+  /* ---------- 從流水號管制表取得各月份的號碼上限 ---------- */
+  var scSrc = "";
+  /* 資料來源：雲端（sgy/serial-control）和這台瀏覽器的管制表，誰比較新就用誰 */
+  function scData() {
+    var loc = null; try { loc = JSON.parse(localStorage.getItem("serialControl.v1") || "null"); } catch (e) {}
+    if (loc && !loc.months) loc = null;
+    var cl = window.__scCloud && window.__scCloud.months ? window.__scCloud : null;
+    if (cl && (!loc || (cl.ts || 0) > (loc.lastChange || 0))) { scSrc = "雲端"; return cl.months; }
+    if (loc) { scSrc = "本機"; return loc.months; }
+    scSrc = ""; return null;
+  }
+  function scLimit(m) { if (m.limit) return { n: +m.limit, manual: true }; var mx = 0; for (var k in (m.items || {})) if (+k > mx) mx = +k; return { n: mx, manual: false }; }
+  function buildMonths() {
+    var sel = $("#scMonth"), keep = sel.value, ms = scData(), opts = ['<option value="">不使用</option>'], any = false;
+    if (ms) Object.keys(ms).sort().reverse().forEach(function (k) {
+      var l = scLimit(ms[k]); if (!l.n) return;
+      var p = k.split("-"); any = true;
+      opts.push('<option value="' + k + '">' + (+p[0]) + "年" + (+p[1]) + "月（發號至 " + l.n + "）</option>");
+    });
+    sel.innerHTML = opts.join(""); if (keep && sel.querySelector('option[value="' + keep + '"]')) sel.value = keep;
+    $("#scHint").textContent = any ? "選了月份就會用該月「流水號管制表」的發號上限當結束號，不必自己數。（資料來源：" + scSrc + "）" : "找不到流水號管制表的資料（雲端沒有，這個瀏覽器也沒開過「流水號管制表」）。";
+  }
+  function applyMonth() {
+    var k = $("#scMonth").value; if (!k) return;
+    var ms = scData(), m = ms && ms[k]; if (!m) return;
+    var l = scLimit(m); if (!l.n) return;
+    $("#start").value = 1; $("#end").value = l.n; $("#pad").value = "";
+    $("#scHint").textContent = "已帶入 " + k.replace("-", "年").replace(/年0?/, "年") + "月：起始號 1，結束號 " + l.n + (l.manual ? "（管制表手動設定的發號至）" : "（管制表目前最大已標記號）") + "。";
+    reserial(); save(); render();
+  }
+  $("#scMonth").addEventListener("change", applyMonth);
+  $("#cols").addEventListener("change", function () { save(); render(); });
+  window.addEventListener("focus", buildMonths);
+  window.addEventListener("sc-cloud", buildMonths);
+  window.addEventListener("storage", function (e) { if (e.key === "serialControl.v1") buildMonths(); });
+  $("#cols").value = "10";
+  buildMonths();
   load();
   $("#rxWrap").hidden = $("#mode").value !== "custom";
   try { var ev = localStorage.getItem("serial-check-even"); if (ev !== null) $("#even").checked = ev === "1"; } catch (e) {}
@@ -512,6 +565,18 @@
   });
   sync();
 })();
+</script>
+<script type="module">
+/* 只讀取雲端的流水號管制表資料（sgy/serial-control），不會寫入任何東西 */
+try {
+  const V = "10.14.1";
+  const [A, F] = await Promise.all([import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`), import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`)]);
+  const app = A.initializeApp({ apiKey: "AIzaSyCDU0fmfF6jUHMuzlTl5YzFZ0clvEjsth4", authDomain: "clearance-rate.firebaseapp.com", projectId: "clearance-rate", storageBucket: "clearance-rate.firebasestorage.app", messagingSenderId: "992680368557", appId: "1:992680368557:web:e2c60dfe77595f8f0ca924" });
+  F.onSnapshot(F.doc(F.getFirestore(app), "sgy", "serial-control"), (snap) => {
+    if (!snap.exists()) return;
+    try { const d = snap.data(), db = JSON.parse(d.data); window.__scCloud = { months: db.months || {}, ts: d.updatedAt || db.lastChange || 0 }; window.dispatchEvent(new Event("sc-cloud")); } catch (e) {}
+  }, () => {});
+} catch (e) { /* 連不上雲端就只用本機資料 */ }
 </script>
 </body>
 </html>
