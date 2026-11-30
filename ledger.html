@@ -374,6 +374,7 @@
       E = book.sheets.map(analyze).filter(Boolean);
       if (!E.length) { book = null; show("找不到登記表：工作表裡要有一列標題同時有「承辦人」和「案類」或「文號」。", "err"); return; }
       buildRoster(); editIdx = -1; undo = []; pre = null; newMark = new Set(); cur = 0; query = ""; unlock = false; lastMark = null; lastCur = null;
+      if (!restoreEdits) E.forEach((e) => { try { sortRecs(e); } catch (x) {} });   /* 剛開啟的檔案，預設就依自動排列的順序擺 */
       if (restoreEdits) { try { const o = JSON.parse(restoreEdits); E.forEach((e, i) => { if (o[i] && Array.isArray(o[i])) e.recs = o[i]; }); } catch (e) {} }
       $("#fileInfo").textContent = "已開啟：" + name + "（" + book.sheets.length + " 個工作表，可編輯 " + E.length + " 個）";
       $("#work").hidden = false; $("#expBox").hidden = false; $("#draftBar").hidden = true;
@@ -591,9 +592,10 @@
     renderAll(); saveDraft();
     if (scroll) { const tr = $('#tb tr[data-i="' + to + '"]'); if (tr) tr.scrollIntoView({ block: "nearest" }); }
   }
-  function autoSort(e) {
+  /* 排序規則：同番號的放在一起，番號內再依陳報日期（舊→新）；沒有番號欄的分頁改用小隊分組。回傳 null＝這個分頁沒有日期欄，0＝本來就是這個順序 */
+  function sortRecs(e) {
     const cD = e.cols.find((c) => c.name === "陳報日期"), cW = e.cols.find((c) => c.name === "承辦人"), cT = e.cols.find((c) => c.name === "小隊"), cB = e.cols.find((c) => c.name === "番號");
-    if (!cD) { toast("這個分頁找不到「陳報日期」欄，沒辦法自動排列"); return; }
+    if (!cD) return null;
     const rank = (arr, v) => { const k = arr.indexOf(v); return k < 0 ? 9999 : k; };
     const who = (r) => (cW ? String(r[cW.L] || "").trim() : "");
     const dt = (r) => { const d = parseDateStr(r[cD.L] || ""); return d.ok && !d.empty ? d.serial : Infinity; };
@@ -602,10 +604,16 @@
     const team = (r) => (cT && cT.kind !== "formula" ? String(r[cT.L] || "").trim() : "") || rosterTeam[who(r)] || "";
     const cmp = (x, y) => (x === y ? 0 : x < y ? -1 : 1);
     const keyed = e.recs.map((r, i) => ({ r, i, d: dt(r), b: bn(r, i), t: team(r), w: who(r) }));
-    /* 同番號的放在一起，番號內再依陳報日期（舊→新）；沒有番號欄的分頁改用小隊分組 */
     keyed.sort((a, b) => (cB ? cmp(a.b, b.b) : rank(teamOrder, a.t) - rank(teamOrder, b.t) || a.t.localeCompare(b.t, "zh-TW")) || cmp(a.d, b.d) || rank(roster, a.w) - rank(roster, b.w) || a.w.localeCompare(b.w, "zh-TW") || a.i - b.i);
-    if (keyed.every((k, j) => k.i === j)) { toast("已經是這個順序了"); return; }
-    pushUndo(snap()); e.recs = keyed.map((k) => k.r); newMark = new Set(); editIdx = -1; lastMark = null;
+    if (keyed.every((k, j) => k.i === j)) return 0;
+    e.recs = keyed.map((k) => k.r); return 1;
+  }
+  function autoSort(e) {
+    const before = snap(), res = sortRecs(e);
+    if (res === null) { toast("這個分頁找不到「陳報日期」欄，沒辦法自動排列"); return; }
+    if (res === 0) { toast("已經是這個順序了"); return; }
+    const after = snap(); restore(before); pushUndo(before); restore(after);
+    newMark = new Set(); editIdx = -1; lastMark = null;
     renderAll(); saveDraft(); toast("已依番號分組、組內依陳報日期排好（可按「復原上一步」還原）");
   }
   let dragFrom = -1;
