@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>破獲移轉卷登記</title>
+<script>(function(){var t=null,m=location.search.match(/[?&]theme=(dark|light)/);try{if(m){t=m[1];localStorage.setItem("pdf-tools-theme",t)}else t=localStorage.getItem("pdf-tools-theme")}catch(e){if(m)t=m[1]}document.documentElement.dataset.theme=t==="dark"?"dark":"light"})();</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232f855a'/%3E%3Crect x='14' y='12' width='36' height='40' rx='4' fill='white'/%3E%3Cpath d='M21 24h22M21 32h22M21 40h14' stroke='%232f855a' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #fbfcfe; --panel: #ffffff; --fg: #19263a; --muted: #5d6b82; --line: #e3e9f2;
+    --accent: #2f855a; --accent-fg: #ffffff; --accent-soft: #e2f4ea;
+    --xfer: #b45309; --xfer-soft: #fff0dc; --danger: #c62828; --danger-soft: #fdecec;
+    --warn-bg: #fff1c2; --warn-fg: #7a5a00; --ok-bg: #dcf5e8; --ok-fg: #138a5a;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0f1724; --panel: #172133; --fg: #e7edf7; --muted: #94a3bb; --line: #2a3750;
+    --accent: #7ee2a8; --accent-fg: #0b1220; --accent-soft: #17382a;
+    --xfer: #fbbf24; --xfer-soft: #3d2b0c; --danger: #ff8a80; --danger-soft: #3a1f24;
+    --warn-bg: #4a3a10; --warn-fg: #f6d77a; --ok-bg: #123a2a; --ok-fg: #5fd3a0;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  main { max-width: 1240px; margin: 0 auto; padding: 24px 16px 64px; display: flex; flex-direction: column; gap: 18px; }
+  h1 { font-size: 1.5rem; line-height: 1.3; margin: 0 0 4px; }
+  h2 { font-size: 1.05rem; margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: 0; }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .hint { color: var(--muted); font-size: .82rem; margin: 6px 0 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, .btn { font: inherit; cursor: pointer; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); padding: 6px 12px; text-decoration: none; display: inline-block; }
+  button:hover:not(:disabled), .btn:hover { border-color: var(--accent); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; padding: 8px 18px; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  input[type=text], input:not([type]) { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; min-width: 0; }
+  label.chk { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: .9rem; }
+  label.chk input { width: 16px; height: 16px; accent-color: var(--accent); }
+  #drop { border: 2px dashed var(--line); border-radius: 10px; padding: 16px; text-align: center; color: var(--muted); }
+  #drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  #msg { display: none; padding: 9px 12px; border-radius: 6px; background: var(--accent-soft); word-break: break-all; }
+  #msg.show { display: block; }
+  #msg.err { background: var(--danger-soft); color: var(--danger); }
+  #msg.warn { background: var(--warn-bg); color: var(--warn-fg); }
+  .banner { padding: 10px 12px; border-radius: 8px; background: var(--warn-bg); color: var(--warn-fg); display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+  .banner b { font-weight: 700; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tab { padding: 8px 16px; border-radius: 8px 8px 0 0; border: 2px solid var(--line); border-bottom: none; background: var(--bg); font-weight: 600; }
+  .tab[aria-selected="true"] { background: var(--panel); }
+  .tab.cap[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
+  .tab.xfer[aria-selected="true"] { border-color: var(--xfer); color: var(--xfer); }
+  .tab.stat[aria-selected="true"] { border-color: var(--muted); }
+  .pane { border: 2px solid var(--line); border-radius: 0 10px 10px 10px; padding: 14px; background: var(--panel); margin-top: -2px; }
+  .pane.cap { border-color: var(--accent); }
+  .pane.xfer { border-color: var(--xfer); background: linear-gradient(var(--xfer-soft), var(--xfer-soft)) top / 100% 6px no-repeat, var(--panel); }
+  .pane.stat { border-color: var(--muted); }
+  .kind { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: .8rem; font-weight: 700; margin-right: 8px; }
+  .kind.cap { background: var(--accent-soft); color: var(--accent); }
+  .kind.xfer { background: var(--xfer-soft); color: var(--xfer); }
+  .tw { overflow: auto; max-height: 62vh; border: 1px solid var(--line); border-radius: 8px; margin-top: 10px; }
+  table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+  th, td { padding: 3px 5px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  th { position: sticky; top: 0; background: var(--panel); border-bottom: 2px solid var(--line); z-index: 1; font-weight: 600; padding: 6px 8px; }
+  td.ro { color: var(--muted); padding: 3px 8px; }
+  td input { width: 100%; min-width: 4.5em; }
+  td input.bad { border-color: var(--danger); background: var(--danger-soft); }
+  td input.lock { background: transparent; border-color: transparent; color: var(--muted); cursor: not-allowed; }
+  td.x { width: 1%; }
+  td.x button { padding: 2px 9px; color: var(--danger); }
+  tr.hl td { background: var(--accent-soft); }
+  tr.new td { background: var(--warn-bg); }
+  .stat table { max-width: 560px; }
+  .stat td, .stat th { text-align: right; padding: 4px 10px; }
+  .stat td:first-child, .stat th:first-child, .stat td:nth-child(2), .stat th:nth-child(2) { text-align: left; }
+  .ho { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+  .ho table { margin-top: 6px; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 56px; padding: 0 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .theme-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--fg); font-size: .85rem; cursor: pointer; white-space: nowrap; margin-left: auto; }
+  .theme-btn svg { width: 16px; height: 16px; }
+  .theme-btn .i-sun, .theme-btn .lbl-light { display: none; }
+  :root[data-theme="dark"] .theme-btn .i-sun, :root[data-theme="dark"] .theme-btn .lbl-light { display: inline; }
+  :root[data-theme="dark"] .theme-btn .i-moon, :root[data-theme="dark"] .theme-btn .lbl-dark { display: none; }
+  .home { display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 5px 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--fg); text-decoration: none; font-size: .88rem; font-weight: 600; white-space: nowrap; }
+  .home .hi { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; }
+  .home .hi svg { width: 14px; height: 14px; }
+  .home:hover, .home:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
+</style>
+</head>
+<body>
+<div class="topbar"><a class="home" data-nav="index.html" href="index.html" title="回到工具箱首頁"><span class="hi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></span>工具箱首頁</a><a class="home" data-nav="pdf-register.html" href="pdf-register.html" title="回到陳報單登記"><span class="hi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></span>陳報單登記</a><button class="theme-btn" id="themeBtn" type="button" aria-label="切換深色或淺色主題" title="切換深色或淺色主題"><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="lbl-dark">深色</span><span class="lbl-light">淺色</span></button></div>
+<main>
+  <header>
+    <h1>破獲移轉卷登記</h1>
+    <p class="sub">開啟你的登記表 Excel，直接在這裡新增、修改、刪除案件，再匯出成同名的 Excel。原本的格式、公式、統計表都會保留。資料只在你的瀏覽器內處理，不會上傳。</p>
+  </header>
+
+  <section class="box">
+    <h2>1. 開啟登記表</h2>
+    <div id="drop">
+      <div class="row" style="justify-content:center">
+        <button id="openBtn" class="primary" type="button">選擇 Excel 檔（.xlsx）</button>
+        <span>或把檔案拖進這裡</span>
+        <input id="fileIn" type="file" accept=".xlsx" hidden>
+      </div>
+      <div id="fileInfo" class="hint"></div>
+    </div>
+    <div id="draftBar" class="banner" style="margin-top:10px" hidden>
+      <span id="draftTxt"></span>
+      <button id="draftYes" type="button">還原上次的內容</button>
+      <button id="draftNo" type="button">捨棄</button>
+    </div>
+  </section>
+
+  <div id="msg" role="status"></div>
+
+  <section id="work" hidden>
+    <div id="hoBar" class="banner" style="margin-bottom:12px" hidden></div>
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <div id="panes"></div>
+  </section>
+
+  <section class="box" id="expBox" hidden>
+    <h2>2. 匯出</h2>
+    <div class="row">
+      <button id="expBtn" class="primary" type="button">匯出 Excel</button>
+      <button id="undoBtn" type="button" disabled>復原上一步</button>
+      <span id="expInfo" class="hint" style="margin:0"></span>
+    </div>
+    <p class="hint">檔名會和你開啟的檔案一樣，不加日期。瀏覽器若跳出「另存新檔」視窗，選回原本的資料夾、按儲存、再按「取代」就會覆蓋舊檔；沒跳出視窗時檔案會下載到「下載」資料夾，若已有同名檔案，檔名可能會被加上 (1)。統計表會在你用 Excel 開啟匯出檔時自動重新計算。</p>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
+  const lsDel = (k) => { try { localStorage.removeItem(k); } catch (e) {} };
+  const K_ORIG = "pdf-ledger-orig", K_EDIT = "pdf-ledger-edits", K_HO = "pdf-ledger-handoff", K_IDX = "pdf-ledger-index";
+  const msg = $("#msg");
+  function show(t, cls) { msg.textContent = t; msg.className = "show" + (cls ? " " + cls : ""); }
+  function hideMsg() { msg.className = ""; }
+  const enc = new TextEncoder(), dec = new TextDecoder();
+
+  /* ================= zip（不需要任何函式庫） ================= */
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  async function pipe(u8, S) { const st = new Blob([u8]).stream().pipeThrough(new S("deflate-raw")); return new Uint8Array(await new Response(st).arrayBuffer()); }
+  function readZip(buf) {
+    const dv = new DataView(buf), u8 = new Uint8Array(buf);
+    let e = -1;
+    for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+    if (e < 0) throw new Error("這不是有效的 xlsx 檔");
+    const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const list = [];
+    for (let k = 0; k < n; k++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      const nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
+      const o = { name: dec.decode(u8.subarray(p + 46, p + 46 + nl)), method: dv.getUint16(p + 10, true), crc: dv.getUint32(p + 16, true), csize: dv.getUint32(p + 20, true), usize: dv.getUint32(p + 24, true) };
+      const s = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+      o.raw = u8.slice(s, s + o.csize); list.push(o);
+      p += 46 + nl + el + cl;
+    }
+    const byName = {}; list.forEach((o) => { byName[o.name] = o; });
+    return {
+      list, byName,
+      async text(name) {
+        const o = byName[name]; if (!o) return null;
+        if (o.method === 0) return dec.decode(o.raw);
+        if (typeof DecompressionStream === "undefined") throw new Error("這個瀏覽器不支援讀取 xlsx，請改用較新版的 Edge 或 Chrome");
+        return dec.decode(await pipe(o.raw, DecompressionStream));
+      }
+    };
+  }
+  async function packText(name, text) {
+    const u8 = enc.encode(text), crc = crc32(u8);
+    let raw = null;
+    if (typeof CompressionStream !== "undefined") { try { raw = await pipe(u8, CompressionStream); } catch (e) {} }
+    return raw && raw.length < u8.length ? { name, method: 8, crc, usize: u8.length, raw } : { name, method: 0, crc, usize: u8.length, raw: u8 };
+  }
+  function writeZip(entries) {
+    const parts = [], cds = []; let off = 0;
+    const u16 = (v) => new Uint8Array([v & 255, (v >> 8) & 255]), u32 = (v) => new Uint8Array([v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]);
+    const cat = (...a) => { const t = a.reduce((s, x) => s + x.length, 0), o = new Uint8Array(t); let q = 0; a.forEach((x) => { o.set(x, q); q += x.length; }); return o; };
+    entries.forEach((o) => {
+      const nm = enc.encode(o.name), flag = 0x0800, time = 0, date = 0x5821;
+      const lh = cat(u32(0x04034b50), u16(20), u16(flag), u16(o.method), u16(time), u16(date), u32(o.crc), u32(o.raw.length), u32(o.usize), u16(nm.length), u16(0), nm);
+      parts.push(lh, o.raw);
+      cds.push(cat(u32(0x02014b50), u16(20), u16(20), u16(flag), u16(o.method), u16(time), u16(date), u32(o.crc), u32(o.raw.length), u32(o.usize), u16(nm.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(off), nm));
+      off += lh.length + o.raw.length;
+    });
+    const cd = cat(...cds);
+    parts.push(cd, cat(u32(0x06054b50), u16(0), u16(0), u16(entries.length), u16(entries.length), u32(cd.length), u32(off), u16(0)));
+    return new Blob(parts, { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  }
+
+  /* ================= 讀活頁簿 ================= */
+  const colNum = (L) => { let n = 0; for (const ch of L) n = n * 26 + ch.charCodeAt(0) - 64; return n; };
+  const colName = (n) => { let s = ""; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+  const xmlDoc = (s) => new DOMParser().parseFromString(s, "application/xml");
+  const DAYMS = 86400000, EPOCH = Date.UTC(1899, 11, 30);
+  const serialToStr = (n) => { const d = new Date(EPOCH + Math.round(n) * DAYMS); return d.getUTCFullYear() + "/" + String(d.getUTCMonth() + 1).padStart(2, "0") + "/" + String(d.getUTCDate()).padStart(2, "0"); };
+  function parseDateStr(t) {
+    t = String(t).trim().replace(/[　\s]+/g, "");
+    if (!t) return { ok: true, empty: true };
+    let m = /^(\d{2,4})[\/\-.年](\d{1,2})[\/\-.月](\d{1,2})日?$/.exec(t), y, mo, d;
+    if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+    else if ((m = /^(\d{3})(\d{2})(\d{2})$/.exec(t))) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+    else if ((m = /^(\d{4})(\d{2})(\d{2})$/.exec(t))) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+    else return { ok: false };
+    if (y < 1911) y += 1911;
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return { ok: false };
+    return { ok: true, serial: Math.round((dt.getTime() - EPOCH) / DAYMS), str: y + "/" + String(mo).padStart(2, "0") + "/" + String(d).padStart(2, "0") };
+  }
+  function isDateFmt(code) { const c = String(code).replace(/"[^"]*"|\[[^\]]*\]|\\./g, ""); return /[yd]/i.test(c) && !/^general$/i.test(c); }
+
+  async function loadBook(buf) {
+    const z = readZip(buf);
+    const wbT = await z.text("xl/workbook.xml"), relT = await z.text("xl/_rels/workbook.xml.rels");
+    if (!wbT || !relT) throw new Error("這不是有效的 xlsx 檔");
+    const strs = [], sstT = await z.text("xl/sharedStrings.xml");
+    if (sstT) xmlDoc(sstT).querySelectorAll("si").forEach((si) => strs.push(Array.from(si.getElementsByTagName("t")).filter((t) => t.parentNode.nodeName !== "rPh").map((t) => t.textContent).join("")));
+    const dateXf = new Set(), stT = await z.text("xl/styles.xml");
+    if (stT) {
+      const sd = xmlDoc(stT), custom = {};
+      sd.querySelectorAll("numFmts > numFmt").forEach((n) => { custom[n.getAttribute("numFmtId")] = n.getAttribute("formatCode"); });
+      sd.querySelectorAll("cellXfs > xf").forEach((x, i) => {
+        const id = +x.getAttribute("numFmtId");
+        if ((id >= 14 && id <= 22) || (id >= 45 && id <= 47) || (custom[id] && isDateFmt(custom[id]))) dateXf.add(i);
+      });
+    }
+    const rels = {}; xmlDoc(relT).querySelectorAll("Relationship").forEach((r) => { rels[r.getAttribute("Id")] = r.getAttribute("Target"); });
+    const sheets = [];
+    for (const sh of Array.from(xmlDoc(wbT).querySelectorAll("sheet"))) {
+      const rid = sh.getAttribute("r:id") || sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+      let t = rels[rid] || ""; const path = t.charAt(0) === "/" ? t.slice(1) : "xl/" + t.replace(/^\.\//, "");
+      const text = await z.text(path); if (text == null) continue;
+      sheets.push(parseSheet(sh.getAttribute("name"), path, text, strs, dateXf));
+    }
+    return { z, sheets, strs, dateXf };
+  }
+  function parseSheet(name, path, text, strs, dateXf) {
+    const doc = xmlDoc(text), rows = new Map(), rawRows = {};
+    text.replace(/<row\b[^>]*?(?:\/>|>[\s\S]*?<\/row>)/g, (m) => { const r = +/\br="(\d+)"/.exec(m)[1]; rawRows[r] = m; return m; });
+    doc.querySelectorAll("sheetData > row").forEach((row) => {
+      const rn = +row.getAttribute("r"), cells = [];
+      Array.from(row.children).forEach((c) => {
+        const m = /^([A-Z]+)(\d+)$/.exec(c.getAttribute("r") || ""); if (!m) return;
+        const t = c.getAttribute("t"), v = c.querySelector("v"), f = c.querySelector("f"), s = c.getAttribute("s");
+        let val = "", num = false;
+        if (t === "s") val = strs[+(v ? v.textContent : -1)] || "";
+        else if (t === "inlineStr") val = Array.from(c.getElementsByTagName("t")).map((x) => x.textContent).join("");
+        else if (t === "str" || t === "e") val = v ? v.textContent : "";
+        else if (t === "b") val = v && v.textContent === "1" ? "TRUE" : "FALSE";
+        else if (v) { val = v.textContent; num = true; }
+        cells.push({ L: m[1], s: s == null ? null : +s, f: f ? f.textContent : null, val, num, date: num && s != null && dateXf.has(+s) });
+      });
+      let attrs = (/^<row\b([^>]*?)\/?>/.exec(rawRows[rn] || "") || [0, ""])[1].replace(/\sr="[^"]*"/, "").replace(/\sspans="[^"]*"/, "");
+      rows.set(rn, { attrs, cells });
+    });
+    const dim = (/<dimension ref="[^"]*?([A-Z]+)\d+"/.exec(text) || [0, "A"])[1];
+    return { name, path, text, rows, rawRows, maxCol: dim };
+  }
+  const cellVal = (sh, L, rn) => { const r = sh.rows.get(rn); const c = r && r.cells.find((x) => x.L === L); return c ? c.val : ""; };
+
+  /* ================= 判斷哪些表格可以編輯 ================= */
+  function analyze(sh) {
+    let head = 0;
+    for (let rn = 1; rn <= 10 && !head; rn++) { const r = sh.rows.get(rn); if (r && r.cells.some((c) => String(c.val).trim() === "承辦人" && !c.f) && r.cells.some((c) => /^(案類|文號|陳報日期)$/.test(String(c.val).trim()))) head = rn; }
+    if (!head) return null;
+    const rnums = Array.from(sh.rows.keys()).filter((n) => n > head).sort((a, b) => a - b);
+    if (!rnums.length) return null;
+    const last = colNum(sh.maxCol), cols = [];
+    for (let n = 1; n <= last; n++) {
+      const L = colName(n), cells = rnums.map((rn) => (sh.rows.get(rn).cells.find((c) => c.L === L)));
+      const hc = sh.rows.get(head).cells.find((c) => c.L === L), name = hc ? String(hc.val).trim() : "";
+      const fcell = cells.find((c) => c && c.f), filled = cells.filter((c) => c && !c.f && String(c.val).trim() !== "");
+      let kind = "text";
+      if (fcell) kind = "formula";
+      else if (filled.length && filled.every((c) => c.date)) kind = "date";
+      else if (filled.length && filled.every((c) => c.num)) kind = "num";
+      else if (!filled.length) kind = name ? "text" : "blank";
+      const col = { L, name, kind, show: kind !== "blank" };
+      if (fcell) { col.f = fcell.f; col.fRow = rnums[cells.indexOf(fcell)]; }
+      cols.push(col);
+    }
+    const recs = rnums.map((rn) => { const v = {}; cols.forEach((c) => { if (c.kind === "formula") return; const x = sh.rows.get(rn).cells.find((q) => q.L === c.L); let val = x ? String(x.val) : ""; if (c.kind === "date" && x && x.num && val !== "") val = serialToStr(+val); v[c.L] = val; }); return v; });
+    const orig = rnums.map((rn) => { const st = {}; sh.rows.get(rn).cells.forEach((c) => { if (c.s != null) st[c.L] = c.s; }); return { attrs: sh.rows.get(rn).attrs, st }; });
+    const type = cols.some((c) => c.name === "管轄") ? "xfer" : "cap";
+    return { sh, name: sh.name, head, cols, recs, orig, type };
+  }
+
+  /* ================= 狀態 ================= */
+  let book = null, fileName = "", fileBuf = null, E = [], cur = 0, undo = [], pre = null, newMark = new Set(), unlock = false, query = "";
+  let roster = [], rosterTeam = {};
+  const snap = () => JSON.stringify(E.map((e) => e.recs));
+  const restore = (s) => { const a = JSON.parse(s); E.forEach((e, i) => { if (a[i]) e.recs = a[i]; }); };
+  function pushUndo(s) { undo.push(s); if (undo.length > 40) undo.shift(); $("#undoBtn").disabled = !undo.length; }
+
+  function buildRoster() {
+    roster = []; rosterTeam = {};
+    book.sheets.forEach((sh) => {
+      for (let rn = 1; rn <= 60; rn++) {
+        const r = sh.rows.get(rn); if (!r) continue;
+        const h = r.cells.find((c) => String(c.val).trim() === "承辦人" && !c.f), t = r.cells.find((c) => String(c.val).trim() === "小隊" && !c.f);
+        if (!h || !t || analyze(sh)) continue;
+        let lastTm = "";
+        for (let q = rn + 1; q <= 80; q++) {
+          const w = cellVal(sh, h.L, q).trim(), tm = cellVal(sh, t.L, q).trim();
+          if (tm) lastTm = tm;   /* 小隊欄是合併儲存格，只有第一列有字 */
+          if (w && w !== "承辦人" && !/^[=總]/.test(w)) { if (!roster.includes(w)) roster.push(w); if (lastTm) rosterTeam[w] = lastTm; }
+        }
+        return;
+      }
+    });
+    if (!roster.length) E.forEach((e) => { const c = e.cols.find((x) => x.name === "承辦人"); if (c) e.recs.forEach((r) => { const v = (r[c.L] || "").trim(); if (v && !roster.includes(v)) roster.push(v); }); });
+  }
+  /* 公式欄的畫面預覽：只認得 ROW()-數字，與「INDEX/MATCH 對照統計表」這兩種 */
+  function evalF(e, col, idx, rec) {
+    const f = col.f || "", rn = e.head + 1 + idx;
+    let m = /^ROW\(\)-(\d+)$/.exec(f); if (m) return String(rn - +m[1]);
+    m = /^IFERROR\(INDEX\((?:'([^']+)'|([^!'(),]+))!\$([A-Z]+)\$(\d+):\$[A-Z]+\$(\d+),MATCH\(\$?([A-Z]+)\$?\d+,(?:'[^']+'|[^!'(),]+)!\$([A-Z]+)\$(\d+):\$[A-Z]+\$(\d+),0\)\),""\)$/.exec(f);
+    if (m) {
+      const sh = book.sheets.find((s) => s.name === (m[1] || m[2])); if (!sh) return "";
+      const key = String(rec[m[6]] || "").trim(); if (!key) return "";
+      for (let q = +m[8]; q <= +m[9]; q++) if (cellVal(sh, m[7], q).trim() === key) return cellVal(sh, m[3], +m[4] + (q - +m[8]));
+      return "";
+    }
+    return "";
+  }
+
+  /* ================= 開檔 / 還原 ================= */
+  async function openBuf(buf, name, restoreEdits) {
+    hideMsg();
+    try {
+      book = await loadBook(buf); fileName = name; fileBuf = buf;
+      E = book.sheets.map(analyze).filter(Boolean);
+      if (!E.length) { book = null; show("找不到登記表：工作表裡要有一列標題同時有「承辦人」和「案類」或「文號」。", "err"); return; }
+      buildRoster(); undo = []; pre = null; newMark = new Set(); cur = 0; query = ""; unlock = false;
+      if (restoreEdits) { try { const o = JSON.parse(restoreEdits); E.forEach((e, i) => { if (o[i] && Array.isArray(o[i])) e.recs = o[i]; }); } catch (e) {} }
+      $("#fileInfo").textContent = "已開啟：" + name + "（" + book.sheets.length + " 個工作表，可編輯 " + E.length + " 個）";
+      $("#work").hidden = false; $("#expBox").hidden = false; $("#draftBar").hidden = true;
+      $("#undoBtn").disabled = true;
+      renderAll(); saveDraft(true); publishIndex(); checkHandoff();
+    } catch (e) { show("開啟失敗：" + (e && e.message ? e.message : e), "err"); }
+  }
+  const toB64 = (buf) => { const u = new Uint8Array(buf); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+  const fromB64 = (b) => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
+  let saveT = 0;
+  function saveDraft(withOrig) {
+    if (!book) return; clearTimeout(saveT);
+    saveT = setTimeout(() => {
+      if (withOrig) lsSet(K_ORIG, JSON.stringify({ name: fileName, at: Date.now(), b64: toB64(fileBuf) }));
+      lsSet(K_EDIT, JSON.stringify(E.map((e) => e.recs)));
+      publishIndex();
+    }, withOrig ? 0 : 500);
+  }
+  const flush = () => { if (!book) return; clearTimeout(saveT); lsSet(K_EDIT, JSON.stringify(E.map((e) => e.recs))); publishIndex(); };
+  window.addEventListener("pagehide", flush);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flush(); });
+  /* 把「案號 → 承辦人」放進瀏覽器，讓陳報單登記頁的「案號查承辦人」可以直接用 */
+  function publishIndex() {
+    try {
+      const items = [];
+      E.forEach((e) => {
+        const cc = e.cols.find((c) => /案號/.test(c.name)), wc = e.cols.find((c) => c.name === "承辦人"), jc = e.cols.find((c) => c.name === "管轄");
+        if (!cc || !wc) return;
+        e.recs.forEach((r) => { const code = String(r[cc.L] || "").replace(/[\s　]/g, "").toUpperCase(); if (code) items.push([code, r[wc.L] || "", jc ? r[jc.L] || "" : "", e.name]); });
+      });
+      if (items.length) lsSet(K_IDX, JSON.stringify({ name: fileName, at: Date.now(), items })); else lsDel(K_IDX);
+    } catch (e) {}
+  }
+  function draftCheck() {
+    try {
+      const o = JSON.parse(lsGet(K_ORIG) || "null"); if (!o || !o.b64 || !lsGet(K_EDIT)) return;
+      $("#draftTxt").textContent = "瀏覽器裡還留著上次編輯的「" + o.name + "」（" + new Date(o.at).toLocaleString("zh-TW") + "）。";
+      $("#draftBar").hidden = false;
+      $("#draftYes").onclick = () => openBuf(fromB64(o.b64), o.name, lsGet(K_EDIT));
+      $("#draftNo").onclick = () => { lsDel(K_ORIG); lsDel(K_EDIT); $("#draftBar").hidden = true; };
+    } catch (e) {}
+  }
+  async function pickFile(f) { if (!f) return; if (!/\.xlsx$/i.test(f.name)) { show("請選 .xlsx 檔（舊版 .xls 請先在 Excel 另存成 .xlsx）。", "err"); return; } openBuf(await f.arrayBuffer(), f.name); }
+  $("#openBtn").addEventListener("click", () => $("#fileIn").click());
+  $("#fileIn").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; pickFile(f); });
+  const dz = $("#drop");
+  dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("over"); });
+  dz.addEventListener("dragleave", () => dz.classList.remove("over"));
+  dz.addEventListener("drop", (e) => { e.preventDefault(); dz.classList.remove("over"); pickFile(e.dataTransfer.files[0]); });
+
+  /* ================= 畫面 ================= */
+  const kindLabel = (e) => e.type === "xfer" ? "移轉" : "破獲";
+  function renderAll() {
+    $("#tabs").innerHTML = E.map((e, i) => '<button type="button" role="tab" class="tab ' + e.type + '" data-i="' + i + '" aria-selected="' + (i === cur) + '">' + esc(e.name) + "（" + e.recs.length + "）</button>").join("") +
+      '<button type="button" role="tab" class="tab stat" data-i="-1" aria-selected="' + (cur === -1) + '">件數預覽</button>';
+    if (cur === -1) renderStat(); else renderPane();
+    $("#panes").querySelectorAll("input[list]").forEach(() => {});
+  }
+  $("#tabs").addEventListener("click", (ev) => { const b = ev.target.closest(".tab"); if (!b) return; cur = +b.dataset.i; query = ""; renderAll(); });
+
+  function renderPane() {
+    const e = E[cur], isX = e.type === "xfer";
+    const shown = e.cols.filter((c) => c.show);
+    const jc = e.cols.find((c) => c.name === "管轄");
+    let h = '<div class="pane ' + e.type + '"><div class="row" style="margin-bottom:6px"><span class="kind ' + e.type + '">' + kindLabel(e) + "</span><b>" + esc(e.name) + "</b><span class=\"hint\" style=\"margin:0\">共 " + e.recs.length + " 筆</span></div>" +
+      '<div class="row"><button type="button" id="addBtn" class="primary">＋ 新增一列</button><input id="q" type="text" placeholder="搜尋（承辦人、案號、文號…）" value="' + esc(query) + '" style="width:220px">';
+    if (jc) h += '<label class="chk" style="margin-left:8px"><input type="checkbox" id="unlock"' + (unlock ? " checked" : "") + '>要修改「管轄」時才勾選（預設鎖住，避免誤改）</label>';
+    h += "</div>";
+    h += '<div class="tw"><table><thead><tr><th>#</th>' + shown.map((c) => "<th>" + esc(c.name || c.L + " 欄") + "</th>").join("") + "<th></th></tr></thead><tbody id=\"tb\"></tbody></table></div>";
+    h += '<datalist id="dlWho">' + roster.map((n) => '<option value="' + esc(n) + '">').join("") + "</datalist>";
+    shown.forEach((c) => { if (c.kind === "text" && c.name !== "承辦人" && c.name !== "E化案號" && c.name !== "備註") { const set = Array.from(new Set(e.recs.map((r) => (r[c.L] || "").trim()).filter(Boolean))).sort(); h += '<datalist id="dl' + c.L + '">' + set.map((n) => '<option value="' + esc(n) + '">').join("") + "</datalist>"; } });
+    h += "</div>";
+    $("#panes").innerHTML = h; fillRows();
+  }
+  function rowHtml(e, i) {
+    const r = e.recs[i], jc = e.cols.find((c) => c.name === "管轄");
+    let h = '<tr data-i="' + i + '"' + (newMark.has(e.name + "|" + i) ? ' class="new"' : "") + "><td class=\"ro\">" + (i + 1) + "</td>";
+    e.cols.forEach((c) => {
+      if (!c.show) return;
+      if (c.kind === "formula") { h += '<td class="ro" data-f="' + c.L + '">' + esc(evalF(e, c, i, r)) + "</td>"; return; }
+      const lock = jc && c.L === jc.L && !unlock;
+      h += '<td><input type="text" data-c="' + c.L + '" value="' + esc(r[c.L] || "") + '" spellcheck="false" autocomplete="off"' + (c.name === "承辦人" ? ' list="dlWho"' : c.kind === "text" && document.getElementById ? ' list="dl' + c.L + '"' : "") + (lock ? ' readonly class="lock" title="已鎖住，勾選上方「要修改管轄」才能改"' : "") + (c.kind === "date" ? ' placeholder="yyyy/mm/dd" style="width:8.5em"' : c.kind === "num" ? ' inputmode="numeric" style="width:9em"' : c.name === "E化案號" ? ' style="width:12em"' : "") + "></td>";
+    });
+    return h + '<td class="x"><button type="button" class="del" title="刪除這一列">×</button></td></tr>';
+  }
+  function fillRows() {
+    const e = E[cur]; if (!e) return; const tb = $("#tb"); if (!tb) return;
+    const q = query.trim().toUpperCase(); let n = 0, html = [];
+    e.recs.forEach((r, i) => { if (q && !Object.keys(r).some((k) => String(r[k] || "").toUpperCase().includes(q))) return; html.push(rowHtml(e, i)); n++; });
+    tb.innerHTML = html.join("") || '<tr><td colspan="30" class="ro">' + (q ? "沒有符合的資料。" : "目前沒有資料，按「新增一列」開始。") + "</td></tr>";
+  }
+  function refreshFormulas(tr, i) {
+    const e = E[cur], r = e.recs[i];
+    tr.querySelectorAll("td[data-f]").forEach((td) => { const c = e.cols.find((x) => x.L === td.dataset.f); td.textContent = evalF(e, c, i, r); });
+  }
+  function normCell(c, val) {
+    if (c.kind === "date") { const d = parseDateStr(val); return d.ok && !d.empty ? d.str : String(val).trim(); }
+    if (c.kind === "num") return String(val).replace(/[\s　,]/g, "");
+    return String(val).replace(/[\r\n\t]+/g, " ").trim();
+  }
+  function setVal(e, i, c, val) {
+    val = normCell(c, val); e.recs[i][c.L] = val;
+    if (c.name === "承辦人") { const t = e.cols.find((x) => x.name === "小隊" && x.kind !== "formula"); if (t && rosterTeam[val]) e.recs[i][t.L] = rosterTeam[val]; }
+    return val;
+  }
+  const panes = $("#panes");
+  panes.addEventListener("focusin", (ev) => { if (ev.target.matches("td input")) pre = snap(); });
+  panes.addEventListener("change", (ev) => {
+    const inp = ev.target; const tr = inp.closest("tr"); if (!tr) return;
+    if (inp.id === "unlock") return;
+    if (!inp.matches("td input")) return;
+    const e = E[cur], i = +tr.dataset.i, c = e.cols.find((x) => x.L === inp.dataset.c);
+    if (pre && pre !== snap()) pushUndo(pre); else if (pre) pushUndo(pre);
+    const v = setVal(e, i, c, inp.value); inp.value = v;
+    if (c.kind === "date") inp.classList.toggle("bad", !parseDateStr(v).ok);
+    if (c.name === "承辦人") { const t = e.cols.find((x) => x.name === "小隊" && x.kind !== "formula"); if (t) { const ti = tr.querySelector('input[data-c="' + t.L + '"]'); if (ti) ti.value = e.recs[i][t.L] || ""; } }
+    refreshFormulas(tr, i); saveDraft();
+  });
+  panes.addEventListener("input", (ev) => {
+    if (ev.target.id === "q") { query = ev.target.value; fillRows(); }
+  });
+  panes.addEventListener("click", (ev) => {
+    const e = E[cur];
+    if (ev.target.id === "addBtn") { pushUndo(snap()); addRow(e); return; }
+    if (ev.target.id === "unlock") { unlock = ev.target.checked; fillRows(); return; }
+    const del = ev.target.closest(".del");
+    if (del) {
+      const tr = del.closest("tr"), i = +tr.dataset.i, r = e.recs[i];
+      const wc = e.cols.find((c) => c.name === "承辦人"), cc = e.cols.find((c) => /案號|文號/.test(c.name));
+      if (e.type === "xfer" && !confirm("確定要刪除移轉卷第 " + (i + 1) + " 列嗎？\n" + (wc ? r[wc.L] : "") + "　" + (cc ? r[cc.L] : "") + "\n（刪除後可按「復原上一步」救回）")) return;
+      pushUndo(snap()); e.recs.splice(i, 1); newMark = new Set(); renderAll(); saveDraft();
+    }
+  });
+  panes.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Enter" || !ev.target.matches("td input") || ev.isComposing) return;
+    ev.preventDefault();
+    const tr = ev.target.closest("tr"), e = E[cur], L = ev.target.dataset.c;
+    ev.target.dispatchEvent(new Event("change", { bubbles: true }));
+    let nx = tr.nextElementSibling;
+    if (!nx || !nx.dataset.i) { pushUndo(snap()); addRow(e, L); return; }
+    const t = nx.querySelector('input[data-c="' + L + '"]'); if (t) { t.focus(); t.select(); }
+  });
+  panes.addEventListener("paste", (ev) => {
+    const t = ev.target; if (!t.matches || !t.matches("td input") || t.readOnly) return;
+    const txt = (ev.clipboardData || window.clipboardData).getData("text");
+    if (!/[\t\n]/.test(txt.replace(/\n$/, ""))) return;
+    ev.preventDefault();
+    const e = E[cur], tr = t.closest("tr"), i0 = +tr.dataset.i, ins = e.cols.filter((c) => c.show && c.kind !== "formula"), jc = e.cols.find((c) => c.name === "管轄");
+    const c0 = ins.findIndex((c) => c.L === t.dataset.c);
+    const lines = txt.replace(/\r/g, "").replace(/\n+$/, "").split("\n").map((l) => l.split("\t"));
+    if (!confirm("要把貼上的 " + lines.length + " 列資料，從這一格開始填進去嗎？（可按「復原上一步」還原）")) return;
+    pushUndo(snap());
+    lines.forEach((cells, k) => {
+      while (i0 + k >= e.recs.length) e.recs.push(blankRec(e));
+      cells.forEach((v, j) => { const c = ins[c0 + j]; if (!c) return; if (jc && c.L === jc.L && !unlock) return; setVal(e, i0 + k, c, v); });
+    });
+    renderAll(); saveDraft();
+  });
+  const blankRec = (e) => { const v = {}; e.cols.forEach((c) => { if (c.kind !== "formula") v[c.L] = ""; }); return v; };
+  function addRow(e, focusL) {
+    e.recs.push(blankRec(e)); const i = e.recs.length - 1; query = ""; renderAll(); saveDraft();
+    const tr = $('#tb tr[data-i="' + i + '"]'); if (!tr) return;
+    const first = focusL ? tr.querySelector('input[data-c="' + focusL + '"]') : tr.querySelector("input:not([readonly])");
+    if (first) { first.focus(); tr.scrollIntoView({ block: "nearest" }); }
+  }
+  $("#undoBtn").addEventListener("click", () => { if (!undo.length) return; restore(undo.pop()); $("#undoBtn").disabled = !undo.length; newMark = new Set(); renderAll(); saveDraft(); show("已復原上一步。"); });
+
+  function renderStat() {
+    const cap = E.find((e) => e.type === "cap"); let h = '<div class="pane stat"><b>各承辦人未結件數預覽</b><p class="hint">依目前編輯的內容即時計算；Excel 裡的統計表會在你開啟匯出檔時自動更新。</p>';
+    if (!cap) { $("#panes").innerHTML = h + "<p>沒有破獲清冊可統計。</p></div>"; return; }
+    const wc = cap.cols.find((c) => c.name === "承辦人"), od = cap.cols.find((c) => c.name === "逾期提醒");
+    const cnt = {}, over = {};
+    cap.recs.forEach((r) => { const w = (r[wc.L] || "").trim(); if (!w) return; cnt[w] = (cnt[w] || 0) + 1; if (od && String(r[od.L] || "").trim()) over[w] = (over[w] || 0) + 1; });
+    const names = roster.slice(); Object.keys(cnt).forEach((n) => { if (!names.includes(n)) names.push(n); });
+    h += "<table><thead><tr><th>小隊</th><th>承辦人</th><th>件數</th>" + (od ? "<th>逾期</th>" : "") + "</tr></thead><tbody>" +
+      names.map((n) => "<tr><td>" + esc(rosterTeam[n] || "") + "</td><td>" + esc(n) + "</td><td>" + (cnt[n] || 0) + "</td>" + (od ? "<td>" + (over[n] || 0) + "</td>" : "") + "</tr>").join("") +
+      "<tr><td></td><td><b>合計</b></td><td><b>" + Object.values(cnt).reduce((a, b) => a + b, 0) + "</b></td>" + (od ? "<td><b>" + Object.values(over).reduce((a, b) => a + b, 0) + "</b></td>" : "") + "</tr></tbody></table></div>";
+    $("#panes").innerHTML = h;
+  }
+
+  /* ================= 從陳報單登記帶入（破獲、移轉分開） ================= */
+  function checkHandoff() {
+    const bar = $("#hoBar"); let o = null;
+    try { o = JSON.parse(lsGet(K_HO) || "null"); } catch (e) {}
+    if (!o || !Array.isArray(o.rows) || !o.rows.length || !book) { bar.hidden = true; return; }
+    const cap = o.rows.filter((r) => r.type === "cap"), xf = o.rows.filter((r) => r.type === "xfer");
+    bar.hidden = false;
+    bar.innerHTML = "<span><b>陳報單登記頁傳來資料</b>（" + new Date(o.at).toLocaleString("zh-TW") + "）：</span>" +
+      (cap.length ? '<button type="button" id="hoCap">加入破獲 ' + cap.length + " 筆…</button>" : "") +
+      (xf.length ? '<button type="button" id="hoXfer">加入移轉 ' + xf.length + " 筆…</button>" : "") +
+      '<button type="button" id="hoDrop">不加入，清除</button>';
+    const go = (type, rows) => doImport(type, rows);
+    if (cap.length) $("#hoCap").onclick = () => go("cap", cap);
+    if (xf.length) $("#hoXfer").onclick = () => go("xfer", xf);
+    $("#hoDrop").onclick = () => { lsDel(K_HO); bar.hidden = true; };
+  }
+  function doImport(type, rows) {
+    const e = E.find((x) => x.type === type);
+    if (!e) { show("找不到對應的" + (type === "xfer" ? "移轉" : "破獲") + "清冊工作表。", "err"); return; }
+    const col = (n) => e.cols.find((c) => c.name === n && c.kind !== "formula");
+    const cWho = col("承辦人"), cCat = col("案類"), cDoc = col("文號"), cDate = col("陳報日期"), cCode = col("E化案號"), cJur = col("管轄"), cTeam = col("小隊");
+    const existDoc = new Set(), existCode = new Set();
+    E.forEach((x) => { const d = x.cols.find((c) => c.name === "文號"), k = x.cols.find((c) => c.name === "E化案號"); x.recs.forEach((r) => { if (d && r[d.L]) existDoc.add(String(r[d.L]).trim()); if (k && r[k.L]) existCode.add(String(r[k.L]).trim().toUpperCase()); }); });
+    const add = [], skip = [];
+    rows.forEach((r) => {
+      const dup = (r.docNo && existDoc.has(String(r.docNo).trim())) || (cCode && r.code && existCode.has(String(r.code).trim().toUpperCase()));
+      (dup ? skip : add).push(r);
+    });
+    const lines = add.map((r) => "　" + (r.who || "（承辦人空白）") + "　" + (r.cat || "") + "　" + (r.docNo || "") + "　" + (r.date || "") + (type === "xfer" ? "　→ " + (r.dest || "（管轄空白）") : ""));
+    const txt = "要加入「" + e.name + "」共 " + add.length + " 筆：\n" + lines.slice(0, 15).join("\n") + (lines.length > 15 ? "\n　…" : "") + (skip.length ? "\n\n已略過 " + skip.length + " 筆（文號或案號已經在登記表裡）。" : "");
+    if (!add.length) { show("這 " + rows.length + " 筆的文號或案號都已經在登記表裡，沒有新增。", "warn"); markDone(type); return; }
+    if (!confirm(txt + "\n\n確定加入嗎？（可按「復原上一步」還原）")) return;
+    pushUndo(snap()); cur = E.indexOf(e);
+    add.forEach((r) => {
+      const rec = blankRec(e), i = e.recs.length;
+      if (cWho) rec[cWho.L] = r.who || ""; if (cCat) rec[cCat.L] = r.cat || ""; if (cDoc) rec[cDoc.L] = r.docNo || "";
+      if (cDate) { const d = parseDateStr(r.date || ""); rec[cDate.L] = d.ok && !d.empty ? d.str : r.date || ""; }
+      if (cCode) rec[cCode.L] = r.code || ""; if (cJur) rec[cJur.L] = r.dest || "";
+      if (cTeam && cWho && rosterTeam[rec[cWho.L]]) rec[cTeam.L] = rosterTeam[rec[cWho.L]];
+      e.recs.push(rec); newMark.add(e.name + "|" + i);
+    });
+    renderAll(); saveDraft(); markDone(type);
+    show("已加入 " + add.length + " 筆到「" + e.name + "」（黃底的列是剛加入的），請檢查後再匯出。" + (skip.length ? "另有 " + skip.length + " 筆因重複而略過。" : ""));
+  }
+  function markDone(type) {
+    try { const o = JSON.parse(lsGet(K_HO) || "null"); if (!o) return; o.rows = o.rows.filter((r) => r.type !== type); if (o.rows.length) lsSet(K_HO, JSON.stringify(o)); else lsDel(K_HO); } catch (e) {}
+    checkHandoff();
+  }
+
+  /* ================= 匯出 ================= */
+  const x = (s) => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  function shiftF(f, from, to) {
+    const d = to - from;
+    return f.split('"').map((seg, k) => k % 2 ? seg : seg.replace(/(?<![A-Za-z0-9_.])(\$?)([A-Z]{1,3})(\$?)(\d+)(?![\d(A-Za-z_])/g, (m, a, L, b, n) => b === "$" ? m : a + L + b + (+n + d))).join('"');
+  }
+  function sheetXml(e) {
+    const sh = e.sh, t = sh.text, i0 = t.indexOf("<sheetData>"), i1 = t.indexOf("</sheetData>");
+    if (i0 < 0 || i1 < 0) throw new Error("工作表「" + e.name + "」格式不支援");
+    const head = []; Array.from(sh.rows.keys()).filter((n) => n <= e.head).sort((a, b) => a - b).forEach((n) => head.push(sh.rawRows[n]));
+    const out = [], n = e.recs.length, on = e.orig.length;
+    for (let i = 0; i < n; i++) {
+      const rn = e.head + 1 + i, o = e.orig[Math.min(i, on - 1)], r = e.recs[i];
+      let cells = "";
+      e.cols.forEach((c) => {
+        const ref = c.L + rn, s = o.st[c.L] != null ? ' s="' + o.st[c.L] + '"' : "";
+        if (c.kind === "formula") { cells += '<c r="' + ref + '"' + s + "><f>" + x(shiftF(c.f, c.fRow, rn)) + "</f></c>"; return; }
+        const v = String(r[c.L] == null ? "" : r[c.L]).trim();
+        if (v === "") { if (s) cells += '<c r="' + ref + '"' + s + "/>"; return; }
+        if (c.kind === "date") { const d = parseDateStr(v); if (!d.ok) throw new Error("「" + e.name + "」第 " + (i + 1) + " 列的日期「" + v + "」看不懂，請改成 yyyy/mm/dd"); cells += '<c r="' + ref + '"' + s + "><v>" + d.serial + "</v></c>"; return; }
+        if (c.kind === "num" && /^-?\d+(\.\d+)?$/.test(v)) { cells += '<c r="' + ref + '"' + s + "><v>" + v + "</v></c>"; return; }
+        cells += '<c r="' + ref + '"' + s + ' t="inlineStr"><is><t xml:space="preserve">' + x(v) + "</t></is></c>";
+      });
+      out.push('<row r="' + rn + '"' + o.attrs + ">" + cells + "</row>");
+    }
+    let nt = t.slice(0, i0) + "<sheetData>" + head.join("") + out.join("") + "</sheetData>" + t.slice(i1 + 12);
+    nt = nt.replace(/<dimension ref="[^"]*"\s*\/>/, '<dimension ref="A1:' + sh.maxCol + (e.head + Math.max(n, 1)) + '"/>');
+    return nt;
+  }
+  async function buildFile() {
+    const rep = {};
+    for (const e of E) rep[e.sh.path] = sheetXml(e);
+    const z = book.z, outs = [];
+    for (const o of z.list) {
+      if (o.name === "xl/calcChain.xml") continue;
+      if (rep[o.name] != null) { outs.push(await packText(o.name, rep[o.name])); continue; }
+      if (o.name === "xl/workbook.xml") { let t = await z.text(o.name); t = /fullCalcOnLoad/.test(t) ? t : t.replace(/<calcPr\b/, '<calcPr fullCalcOnLoad="1"'); outs.push(await packText(o.name, t)); continue; }
+      if (o.name === "[Content_Types].xml") { let t = await z.text(o.name); t = t.replace(/<Override[^>]*calcChain[^>]*\/>/g, ""); outs.push(await packText(o.name, t)); continue; }
+      if (o.name === "xl/_rels/workbook.xml.rels") { let t = await z.text(o.name); t = t.replace(/<Relationship\b[^>]*calcChain[^>]*\/>/g, ""); outs.push(await packText(o.name, t)); continue; }
+      outs.push(o);
+    }
+    return writeZip(outs);
+  }
+  function checkBeforeExport() {
+    const bad = [];
+    E.forEach((e) => e.cols.forEach((c) => { if (c.kind === "date") e.recs.forEach((r, i) => { const d = parseDateStr(r[c.L] || ""); if (!d.ok) bad.push("「" + e.name + "」第 " + (i + 1) + " 列的日期「" + r[c.L] + "」"); }); }));
+    return bad;
+  }
+  $("#expBtn").addEventListener("click", async () => {
+    hideMsg();
+    try {
+      const bad = checkBeforeExport();
+      if (bad.length) { show("日期格式不對，請先改好再匯出（要寫成 yyyy/mm/dd，例如 2026/11/30）：" + bad.slice(0, 5).join("、") + (bad.length > 5 ? " …" : ""), "err"); return; }
+      const blob = await buildFile(); let saved = false;
+      if (window.showSaveFilePicker) {
+        try {
+          const h = await window.showSaveFilePicker({ suggestedName: fileName, types: [{ description: "Excel 活頁簿", accept: { "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"] } }] });
+          const w = await h.createWritable(); await w.write(blob); await w.close(); saved = true;
+        } catch (err) { if (err && err.name === "AbortError") return; }
+      }
+      if (!saved) { const u = URL.createObjectURL(blob), a = document.createElement("a"); a.href = u; a.download = fileName; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 20000); }
+      const t = new Date(), hh = String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
+      $("#expInfo").textContent = "已匯出 " + fileName + "（" + hh + "）";
+      show("已匯出「" + fileName + "」。" + (saved ? "" : "檔案在瀏覽器的「下載」資料夾，若檔名多了 (1) 請自行取代舊檔。"));
+    } catch (e) { show("匯出失敗：" + (e && e.message ? e.message : e), "err"); }
+  });
+  window.addEventListener("beforeunload", (ev) => { if (book && undo.length) { ev.preventDefault(); ev.returnValue = ""; } });
+  draftCheck();
+  window.__ledger = { buildFile, get E() { return E; }, openBuf };
+})();
+</script>
+<script>
+(function () {
+  function cur() { return document.documentElement.dataset.theme === "dark" ? "dark" : "light"; }
+  function sync() { var t = cur(); document.querySelectorAll("a[data-nav]").forEach(function (a) { a.href = a.getAttribute("data-nav") + "?theme=" + t; }); }
+  var b = document.getElementById("themeBtn");
+  if (b) b.addEventListener("click", function () {
+    var n = cur() === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = n;
+    try { localStorage.setItem("pdf-tools-theme", n); } catch (e) {}
+    sync();
+  });
+  sync();
+})();
+</script>
+</body>
+</html>

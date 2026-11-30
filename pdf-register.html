@@ -141,6 +141,31 @@
   @media (max-width: 900px) { .work { grid-template-columns: 1fr; height: auto; } .viewer { height: 60vh; } #panel { height: auto; overflow: visible; } }
 </style>
 <style>
+  #lkBox > summary { cursor: pointer; }
+  #lkBox textarea { width: 100%; min-height: 120px; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font: .85rem/1.45 ui-monospace, Consolas, "Microsoft JhengHei", monospace; resize: vertical; white-space: pre; overflow: auto; }
+  #lkBox .sum { padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); margin-top: 10px; }
+  #lkBox .sum.warn { background: #fff1c2; color: #7a5a00; }
+  :root[data-theme="dark"] #lkBox .sum.warn { background: #4a3a10; color: #f6d77a; }
+  #lkBox .tw { max-height: 460px; margin-top: 10px; }
+  #lkBox table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+  #lkBox th, #lkBox td { padding: 5px 9px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  #lkBox td.ln { color: var(--muted); text-align: right; }
+  #lkBox td.who { font-weight: 700; }
+  #lkBox .bd { display: inline-block; padding: 0 8px; border-radius: 999px; font-size: .75rem; font-weight: 700; margin-right: 4px; color: #fff; }
+  #lkBox .bd.ok { background: #138a5a; } #lkBox .bd.xf { background: #b45309; } #lkBox .bd.miss { background: #c62828; }
+  #lkBox tr.xfer td { background: #ffe9cc; color: #7c3a05; }
+  :root[data-theme="dark"] #lkBox tr.xfer td { background: #4a2d0c; color: #fcd9a0; }
+  #lkBox tr.okr td { background: #e6f6ee; }
+  :root[data-theme="dark"] #lkBox tr.okr td { background: #12301f; }
+  #lkBox tr.miss td { background: #fdecec; color: #c62828; }
+  :root[data-theme="dark"] #lkBox tr.miss td { background: #3a1f24; color: #ff8a80; }
+  #lkBox tr.multi td { background: #fff1c2; color: #7a5a00; }
+  :root[data-theme="dark"] #lkBox tr.multi td { background: #4a3a10; color: #f6d77a; }
+  #lkBox .mute { color: var(--muted); font-size: .78rem; }
+  #lkBox .srcs { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; font-size: .9rem; }
+  #lkBox label.chk { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  a.lnkbtn { display: inline-block; font: inherit; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--fg); padding: 6px 12px; text-decoration: none; }
+  a.lnkbtn:hover { border-color: var(--accent); }
   #dupBox > summary { cursor: pointer; }
   #dupBox .panel { min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
   #dupBox .panel.over { border-color: var(--accent); background: var(--accent-soft); }
@@ -168,6 +193,7 @@
   #dupBox td.key { font-weight: 700; }
   #dupBox .tag { display: inline-block; padding: 0 8px; border-radius: 999px; background: #e0b84a; color: #1a1405; font-size: .75rem; font-weight: 700; margin-right: 6px; }
   #dupBox .mute { color: var(--muted); font-size: .78rem; }
+  #dupBox .tag.xf, #lkBox .tag.xf { background: #b45309; color: #fff; }
   #dcMsg { display: none; padding: 8px 12px; border-radius: 6px; background: var(--accent-soft); margin-top: 8px; }
   #dcMsg.show { display: block; }
   #dcMsg.err { background: var(--danger-soft); color: var(--danger); }
@@ -375,6 +401,12 @@
       <button id="csvBtn" type="button">下載 CSV</button>
     </div>
     <p class="hint">複製的欄位順序和你的登記表一致：承辦人、E化案號、發生案號、發生文號、實際承辦人、案類、文號、收文日期。直接貼到登記表第一個空白列的 A 欄，公式不會被蓋掉。</p>
+    <div class="row" style="margin-top:10px">
+      <button id="hoCapBtn" type="button" title="只傳「破獲」的案件">傳送「破獲」案件到登記表…</button>
+      <button id="hoXferBtn" type="button" title="只傳「移轉」的案件">傳送「移轉」案件到登記表…</button>
+      <a class="lnkbtn" data-nav="ledger.html" href="ledger.html">開啟破獲移轉登記頁 →</a>
+    </div>
+    <p class="hint" id="hoNote">破獲和移轉要分開傳送，傳過去之後還要在登記頁按「加入」確認，不會自動改到你的 Excel。</p>
   </aside>
   </section>
 
@@ -392,6 +424,33 @@
     <div id="dcMsg" role="status"></div>
     <div id="resA" class="res"></div>
     <div id="resB" class="res"></div>
+  </details>
+
+  <details class="box" id="lkBox">
+    <summary><h2 style="display:inline">5. 案號查承辦人</h2></summary>
+    <p class="hint">把案號貼在下面（一行一個；整張表格貼上也可以，每一行會自動抓出裡面的案號），就會顯示承辦人。資料只在瀏覽器內處理。</p>
+    <textarea id="lkIn" spellcheck="false" placeholder="在這裡按 Ctrl + V 貼上案號，例如：&#10;Z115119AD1P1DYH&#10;Z115119AD1O1F77"></textarea>
+    <div class="row" style="margin-top:6px"><button type="button" id="lkFromB" title="把上面「4. 重複比對」B 表裡貼的內容帶進來">帶入 B 表的案號</button><button type="button" id="lkClearIn">清除</button></div>
+    <div class="srcs">
+      <span><b>查詢來源：</b></span>
+      <label class="chk"><input type="checkbox" id="lkSrcPage" checked>本頁登記的資料（<span id="lkNPage">0</span> 筆）</label>
+      <label class="chk"><input type="checkbox" id="lkSrcLedger" checked>破獲移轉登記頁記住的移轉卷（<span id="lkNLedger">0</span> 筆）</label>
+      <label class="chk"><input type="checkbox" id="lkSrcFile" checked>載入的對照檔（<span id="lkNFile">0</span> 筆）</label>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button type="button" id="lkPick">載入對照檔（登記表 Excel / CSV）…</button>
+      <button type="button" id="lkFileClear">清除已載入的對照檔</button>
+      <input type="file" id="lkFile" accept=".xlsx,.csv,.tsv,.txt" multiple hidden>
+    </div>
+    <p class="hint" id="lkFileInfo"></p>
+    <div class="sum" id="lkSum" hidden></div>
+    <div class="row" id="lkBtns" style="margin-top:8px" hidden>
+      <button type="button" id="lkCopy2">複製「案號＋承辦人」</button>
+      <button type="button" id="lkCopy1">只複製承辦人欄</button>
+      <label class="chk">顯示：<select id="lkFilter"><option value="all">全部</option><option value="ok">只看一般</option><option value="xfer">只看移轉</option><option value="miss">只看找不到的</option></select></label>
+    </div>
+    <div id="lkMsg" class="hint"></div>
+    <div id="lkOut"></div>
   </details>
 
 </main>
@@ -1894,7 +1953,8 @@
       const r = R[i]; if (only && !r.dup) continue;
       if (shown >= LIMIT) { cut = true; break; } shown++;
       let mk = "";
-      if (r.dup) mk = '<span class="tag">重複</span><span class="mute">對方第 ' + r.other.slice(0, 6).map((x) => x + 1).join("、") + (r.other.length > 6 ? " …" : "") + " 列</span>";
+      const xA = k === "a" && S.types && S.types[i] === "xfer", xB = k === "b" && r.dup && side.a.types && r.other.some((o) => side.a.types[o] === "xfer");
+      if (r.dup) mk = (xA || xB ? '<span class="tag xf">移轉</span>' : "") + '<span class="tag">重複</span><span class="mute">' + (xB ? "對方是移轉案件，" : "") + '對方第 ' + r.other.slice(0, 6).map((x) => x + 1).join("、") + (r.other.length > 6 ? " …" : "") + " 列</span>";
       else if (!r.keys.length && !all) mk = '<span class="mute">（這列沒有案號）</span>';
       if (r.self) mk += ' <span class="mute">（本表內也重複）</span>';
       h += '<tr class="' + (r.dup ? "dup" : "") + '"><td class="ln">' + (i + 1) + "</td><td>" + mk + "</td>";
@@ -1962,6 +2022,7 @@
     const S = side.a, out = rowsOut();
     S.live = true; S.header = true; S.userHdr = true; S.noId = false;
     S.rows = out.length ? [HEAD.slice()].concat(out.map((r) => r.map(String))) : [];
+    S.types = [""].concat(pages.filter((r) => !r.skip).map((r) => r.type));
     if (!S.userCol) S.col = 1;
     buildSelect("a"); refresh();
   }
@@ -1985,6 +2046,192 @@
   ["a", "b"].forEach(buildSelect); pullA();
   let pt; new MutationObserver(() => { clearTimeout(pt); pt = setTimeout(() => { if ($("#dupBox").open) pullA(); }, 300); }).observe($("#tbl tbody"), { childList: true });
   $("#dupBox").addEventListener("toggle", () => { if ($("#dupBox").open) pullA(); });
+  })();
+
+  /* ===== 5. 案號查承辦人 + 傳送到破獲移轉登記頁 ===== */
+  (function () {
+    const K_LK = "pdf-register-lookup", K_IDX = "pdf-ledger-index", K_HO = "pdf-ledger-handoff";
+    const norm = (s) => String(s == null ? "" : s).replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[\s　 ]+/g, "").toUpperCase();
+    const CODE = /Z\d{6}[A-Z]{2}\d[A-Z0-9]{5}/, looksId = (v) => { const s = norm(v); return /^[A-Z0-9]{8,24}$/.test(s) && /\d/.test(s); };
+    const note = (t) => { $("#lkMsg").textContent = t || ""; };
+
+    /* ---- 傳送破獲／移轉案件到登記頁（兩種分開傳） ---- */
+    function handoff(type) {
+      const rows = pages.filter((r) => !r.skip && r.type === type).map((r) => type === "xfer"
+        ? { type, code: r.code, who: r.realWho || "", dest: r.who, cat: r.cat, docNo: r.docNo, date: r.date }
+        : { type, code: r.code, who: r.sticky && r.realWho ? r.realWho : r.who, dest: "", cat: r.cat, docNo: r.docNo, date: r.date });
+      if (!rows.length) { show("目前沒有「" + (type === "xfer" ? "移轉" : "破獲") + "」的案件可以傳送。", "warn"); return; }
+      let o = null; try { o = JSON.parse(lsGet(K_HO) || "null"); } catch (e) {}
+      const keep = o && Array.isArray(o.rows) ? o.rows.filter((x) => x.type !== type) : [];
+      try { localStorage.setItem(K_HO, JSON.stringify({ at: Date.now(), rows: keep.concat(rows) })); } catch (e) { show("瀏覽器不允許儲存資料，無法傳送。", "warn"); return; }
+      const miss = rows.filter((x) => !x.who || !x.docNo || !x.date || (type === "xfer" && !x.dest)).length;
+      show("已傳送 " + rows.length + " 筆「" + (type === "xfer" ? "移轉" : "破獲") + "」案件。到「破獲移轉登記」頁開啟你的登記表 Excel，再按「加入」確認才會寫進去。" + (miss ? " 其中 " + miss + " 筆還有欄位是空的，加入後可以在登記頁補。" : ""), miss ? "warn" : "");
+    }
+    $("#hoCapBtn").addEventListener("click", () => handoff("cap"));
+    $("#hoXferBtn").addEventListener("click", () => handoff("xfer"));
+
+    /* ---- 讀對照檔（xlsx 全部工作表、csv） ---- */
+    async function inflate(u8) { const st = new Blob([u8]).stream().pipeThrough(new DecompressionStream("deflate-raw")); return new Uint8Array(await new Response(st).arrayBuffer()); }
+    async function unzip(buf) {
+      const dv = new DataView(buf), u8 = new Uint8Array(buf), td = new TextDecoder(); let e = -1;
+      for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+      if (e < 0) throw new Error("這不是有效的 xlsx 檔");
+      const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true); const files = {};
+      for (let k = 0; k < n; k++) {
+        if (dv.getUint32(p, true) !== 0x02014b50) break;
+        const nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+        files[td.decode(u8.subarray(p + 46, p + 46 + nl))] = { method: dv.getUint16(p + 10, true), csize: dv.getUint32(p + 20, true), off: dv.getUint32(p + 42, true) };
+        p += 46 + nl + el + cl;
+      }
+      return { async get(name) { const f = files[name]; if (!f) return null; const s = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true), d = u8.subarray(s, s + f.csize); return td.decode(f.method === 0 ? d : await inflate(d)); } };
+    }
+    async function readSheets(buf) {
+      if (typeof DecompressionStream === "undefined") throw new Error("這個瀏覽器不能直接讀 xlsx，請改用 CSV");
+      const z = await unzip(buf), xml = (s) => new DOMParser().parseFromString(s, "application/xml");
+      const strs = [], sst = await z.get("xl/sharedStrings.xml");
+      if (sst) xml(sst).querySelectorAll("si").forEach((si) => strs.push(Array.from(si.getElementsByTagName("t")).filter((t) => t.parentNode.nodeName !== "rPh").map((t) => t.textContent).join("")));
+      const wb = await z.get("xl/workbook.xml"), rl = await z.get("xl/_rels/workbook.xml.rels"); if (!wb || !rl) throw new Error("這不是有效的 xlsx 檔");
+      const rel = {}; xml(rl).querySelectorAll("Relationship").forEach((x) => { rel[x.getAttribute("Id")] = x.getAttribute("Target"); });
+      const out = [];
+      for (const sh of Array.from(xml(wb).querySelectorAll("sheet"))) {
+        const rid = sh.getAttribute("r:id") || sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id"), t = rel[rid] || "";
+        const sx = await z.get(t.charAt(0) === "/" ? t.slice(1) : "xl/" + t.replace(/^\.\//, "")); if (!sx) continue;
+        const rows = [];
+        xml(sx).querySelectorAll("sheetData > row > c").forEach((c) => {
+          const m = /^([A-Z]+)(\d+)$/.exec(c.getAttribute("r") || ""); if (!m) return;
+          let col = 0; for (const ch of m[1]) col = col * 26 + ch.charCodeAt(0) - 64; col--;
+          const r = +m[2] - 1, ty = c.getAttribute("t"), v = c.querySelector("v"); let val = "";
+          if (ty === "s") val = strs[+(v ? v.textContent : -1)] || ""; else if (ty === "inlineStr") val = Array.from(c.getElementsByTagName("t")).map((x) => x.textContent).join(""); else if (v) val = v.textContent;
+          (rows[r] = rows[r] || [])[col] = String(val);
+        });
+        for (let i = 0; i < rows.length; i++) { rows[i] = rows[i] || []; for (let j = 0; j < rows[i].length; j++) if (rows[i][j] === undefined) rows[i][j] = ""; }
+        out.push({ name: sh.getAttribute("name"), rows });
+      }
+      return out;
+    }
+    function parseCsv(t) {
+      t = t.replace(/^﻿/, "").replace(/\r\n?/g, "\n"); const head = t.split("\n").slice(0, 20).join("\n"), d = /\t/.test(head) ? "\t" : ",";
+      const rows = []; let row = [], f = "", q = false;
+      for (let i = 0; i < t.length; i++) { const ch = t[i];
+        if (q) { if (ch === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += ch; continue; }
+        if (ch === '"' && f === "") q = true; else if (ch === d) { row.push(f); f = ""; } else if (ch === "\n") { row.push(f); rows.push(row); row = []; f = ""; } else f += ch; }
+      if (f !== "" || row.length) { row.push(f); rows.push(row); }
+      return rows;
+    }
+    function decodeText(buf) { try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch (e) { try { return new TextDecoder("big5").decode(buf); } catch (x) { return new TextDecoder().decode(buf); } } }
+
+    /* 從一張表裡找「案號」和「承辦人」欄，抓出 案號→承辦人 */
+    function indexRows(rows, label) {
+      let hdr = -1, cc = -1, wc = -1, rc = -1, jc = -1;
+      for (let i = 0; i < Math.min(8, rows.length) && hdr < 0; i++) {
+        let a = -1, b = -1, c = -1;
+        (rows[i] || []).forEach((v, j) => { const t = norm(v); if (/E化案號|案件編號/.test(t) || (t === "案號" && a < 0)) { if (a < 0 || /E化案號/.test(t)) a = j; } if (t === "承辦人" && b < 0) b = j; if (/實際承辦人/.test(t) && c < 0) c = j; });
+        if (a >= 0 && b >= 0) { hdr = i; cc = a; wc = b; rc = c; (rows[i] || []).forEach((v, j) => { if (norm(v) === "管轄") jc = j; }); }
+      }
+      if (hdr < 0) {
+        const w = rows.reduce((m, r) => Math.max(m, r.length), 0); let bs = 0, bw = 0;
+        for (let c = 0; c < w; c++) {
+          const s = rows.reduce((n, r) => n + (CODE.test(norm(r[c])) ? 1 : 0), 0), p = rows.reduce((n, r) => n + (roster.includes(String(r[c] || "").trim()) ? 1 : 0), 0);
+          if (s > bs) { bs = s; cc = c; } if (p > bw) { bw = p; wc = c; }
+        }
+        if (!bs || !bw) return [];
+      }
+      const items = [];
+      for (let i = hdr + 1; i < rows.length; i++) { const r = rows[i] || [], code = norm(r[cc]); if (!code || !looksId(code)) continue; items.push([code, String(r[wc] || "").trim(), rc >= 0 ? String(r[rc] || "").trim() : "", label, jc >= 0 || /移轉/.test(label) ? "xfer" : "cap", jc >= 0 ? String(r[jc] || "").trim() : ""]); }
+      return items;
+    }
+    const loadStore = () => { try { const o = JSON.parse(lsGet(K_LK) || "null"); return o && Array.isArray(o.items) ? o : { files: [], items: [] }; } catch (e) { return { files: [], items: [] }; } };
+    async function addFiles(list) {
+      const st = loadStore(); const msgs = [];
+      for (const f of list) {
+        try {
+          let items = [];
+          const buf = await f.arrayBuffer(), u = new Uint8Array(buf, 0, 2);
+          if (/\.xlsx$/i.test(f.name) || (u[0] === 0x50 && u[1] === 0x4b)) { for (const sh of await readSheets(buf)) items = items.concat(indexRows(sh.rows, f.name + "「" + sh.name + "」")); }
+          else if (/\.xls$/i.test(f.name)) throw new Error("舊版 .xls 不支援，請另存成 .xlsx 或 CSV");
+          else items = indexRows(parseCsv(decodeText(buf)), f.name);
+          if (!items.length) { msgs.push("「" + f.name + "」裡找不到「案號」和「承辦人」欄（標題要有這兩個字）。"); continue; }
+          st.items = st.items.filter((x) => String(x[3]).indexOf(f.name) !== 0).concat(items);
+          st.files = st.files.filter((x) => x.name !== f.name).concat([{ name: f.name, at: Date.now(), n: items.length }]);
+          msgs.push("「" + f.name + "」讀入 " + items.length + " 筆。");
+        } catch (e) { msgs.push("「" + f.name + "」讀取失敗：" + (e && e.message ? e.message : e)); }
+      }
+      if (st.items.length > 40000) st.items = st.items.slice(-40000);
+      let saved = true; try { localStorage.setItem(K_LK, JSON.stringify(st)); } catch (e) { saved = false; }
+      if (!saved) msgs.push("（資料太大，瀏覽器存不下，關掉頁面後需要重新載入。）");
+      note(msgs.join(" ")); sources(); run();
+    }
+    $("#lkPick").addEventListener("click", () => $("#lkFile").click());
+    $("#lkFile").addEventListener("change", (e) => { const l = Array.from(e.target.files); e.target.value = ""; if (l.length) addFiles(l); });
+    $("#lkFileClear").addEventListener("click", () => { try { localStorage.setItem(K_LK, JSON.stringify({ files: [], items: [] })); } catch (e) {} note("已清除載入的對照檔。"); sources(); run(); });
+
+    /* ---- 查詢 ---- */
+    function pageMap() {
+      const m = new Map();
+      pages.forEach((r, i) => {
+        if (r.skip || !r.code) return; const k = norm(r.code); if (!m.has(k)) m.set(k, []);
+        m.get(k).push(r.type === "xfer" ? { who: r.realWho || "（未填）", extra: "管轄：" + (r.who || "？"), src: "本頁第 " + (i + 1) + " 頁", kind: "xfer" } : { who: r.who || "（未填）", extra: r.sticky && r.realWho ? "實際：" + r.realWho : "", src: "本頁第 " + (i + 1) + " 頁" });
+      });
+      return m;
+    }
+    function ledgerMap() { try { const o = JSON.parse(lsGet(K_IDX) || "null"); const m = new Map(); (o && o.items || []).forEach((x) => { if (!m.has(x[0])) m.set(x[0], []); m.get(x[0]).push({ who: x[1] || "（未填）", extra: "管轄：" + (x[2] || "？"), src: "登記頁「" + x[3] + "」", kind: "xfer" }); }); return { m, n: (o && o.items || []).length, name: o && o.name }; } catch (e) { return { m: new Map(), n: 0 }; } }
+    function fileMap() { const st = loadStore(), m = new Map(); st.items.forEach((x) => { const k = x[0]; if (!m.has(k)) m.set(k, []); const xf = x[4] === "xfer"; m.get(k).push({ who: x[1] || "（未填）", extra: xf ? "管轄：" + (x[5] || "？") : x[2] && x[2] !== x[1] ? "實際：" + x[2] : "", src: x[3], kind: xf ? "xfer" : "cap" }); }); return { m, n: st.items.length, files: st.files }; }
+    function sources() {
+      const pm = pageMap(), lm = ledgerMap(), fm = fileMap();
+      $("#lkNPage").textContent = Array.from(pm.values()).reduce((n, a) => n + a.length, 0); $("#lkNLedger").textContent = lm.n; $("#lkNFile").textContent = fm.n;
+      $("#lkFileInfo").textContent = (fm.files.length ? "已載入：" + fm.files.map((f) => f.name + "（" + f.n + " 筆，" + new Date(f.at).toLocaleDateString("zh-TW") + "）").join("、") + "。這些資料存在這台電腦的瀏覽器，下次開啟還在；登記表有更新時請重新載入。" : "") + (lm.n ? " 移轉卷資料來自「破獲移轉登記」頁開啟的 " + (lm.name || "") + "。" : "");
+      return { pm, lm, fm };
+    }
+    function extract(text) {
+      const out = []; let skipped = 0;
+      text.split(/\n/).forEach((line) => {
+        if (!line.trim()) return;
+        const n = norm(line), m = CODE.exec(n);
+        if (m) { out.push(m[0]); return; }
+        const tok = line.split(/[\t,，;；\s]+/).map(norm).find((t) => looksId(t));
+        if (tok) out.push(tok); else skipped++;
+      });
+      return { out, skipped };
+    }
+    let rowsRes = [];
+    function run() {
+      const text = $("#lkIn").value, { out, skipped } = extract(text), S = sources();
+      const use = { p: $("#lkSrcPage").checked, l: $("#lkSrcLedger").checked, f: $("#lkSrcFile").checked };
+      rowsRes = out.map((code) => {
+        let hits = []; if (use.p) hits = hits.concat(S.pm.get(code) || []); if (use.l) hits = hits.concat(S.lm.m.get(code) || []); if (use.f) hits = hits.concat(S.fm.m.get(code) || []);
+        return { code, hits };
+      });
+      const sum = $("#lkSum"), btns = $("#lkBtns");
+      if (!out.length) { sum.hidden = true; btns.hidden = true; $("#lkOut").innerHTML = ""; if (text.trim()) { sum.hidden = false; sum.className = "sum warn"; sum.textContent = "沒有在貼上的內容裡找到案號。"; } return; }
+      const kindOf = (rr) => { if (!rr.hits.length) return "miss"; const xs = rr.hits.filter((h) => h.kind === "xfer").length; return xs === rr.hits.length ? "xfer" : xs ? "mix" : "ok"; };
+      const nOk = rowsRes.filter((x) => kindOf(x) === "ok").length, nX = rowsRes.filter((x) => kindOf(x) === "xfer").length, nMix = rowsRes.filter((x) => kindOf(x) === "mix").length, nMiss = rowsRes.filter((x) => kindOf(x) === "miss").length;
+      const multi = rowsRes.filter((x) => new Set(x.hits.map((h) => h.who)).size > 1).length;
+      sum.hidden = false; btns.hidden = false; sum.className = "sum" + (nMiss || multi || nMix ? " warn" : "");
+      sum.textContent = "共 " + out.length + " 個案號：一般（有承辦人）" + nOk + " 個、移轉 " + nX + " 個" + (nMix ? "、同時有一般和移轉 " + nMix + " 個" : "") + "、找不到 " + nMiss + " 個。" + (multi ? " 有 " + multi + " 個對到不同的承辦人（標黃色），請自己確認。" : "") + (skipped ? " 另有 " + skipped + " 行沒有案號，已略過。" : "") + (!S.pm.size && !S.lm.n && !S.fm.n ? " 目前沒有任何查詢來源，請先載入對照檔或到上方登記資料。" : "");
+      const flt = $("#lkFilter").value;
+      let h = '<div class="tw"><table><thead><tr><th>#</th><th>類別</th><th>案號</th><th>承辦人</th><th>備註</th><th>來源</th></tr></thead><tbody>';
+      rowsRes.forEach((rr, i) => {
+        const kd = kindOf(rr); if (flt !== "all" && flt !== kd && !(flt === "xfer" && kd === "mix")) return;
+        const whos = Array.from(new Set(rr.hits.map((x) => x.who))), ex = Array.from(new Set(rr.hits.map((x) => x.extra).filter(Boolean))), src = Array.from(new Set(rr.hits.map((x) => x.src)));
+        const badge = kd === "miss" ? '<span class="bd miss">找不到</span>' : kd === "xfer" ? '<span class="bd xf">移轉</span>' : kd === "mix" ? '<span class="bd xf">移轉</span><span class="bd ok">一般</span>' : '<span class="bd ok">一般</span>';
+        h += '<tr class="' + (kd === "miss" ? "miss" : kd === "xfer" || kd === "mix" ? "xfer" : whos.length > 1 ? "multi" : "okr") + (whos.length > 1 ? " multi2" : "") + '"><td class="ln">' + (i + 1) + "</td><td>" + badge + "</td><td>" + esc(rr.code) + '</td><td class="who">' + (rr.hits.length ? esc(whos.join("／")) : "—") + "</td><td>" + esc(ex.join("；")) + '</td><td class="mute">' + esc(src.slice(0, 3).join("、") + (src.length > 3 ? " …" : "")) + "</td></tr>";
+      });
+      $("#lkOut").innerHTML = h + "</tbody></table></div>";
+      rowsRes.forEach((rr) => { rr.kind = kindOf(rr); });
+    }
+    async function copyT(t, what) { try { await navigator.clipboard.writeText(t); } catch (e) { const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); } catch (x) {} a.remove(); } note("已複製" + what + "。"); }
+    const whoOf = (r) => r.hits.length ? Array.from(new Set(r.hits.map((x) => x.who))).join("／") : "找不到";
+    const kLabel = (r) => r.kind === "miss" ? "找不到" : r.kind === "xfer" ? "移轉" : r.kind === "mix" ? "移轉＋一般" : "一般";
+    const whoMark = (r) => r.kind === "xfer" || r.kind === "mix" ? "【移轉】" + whoOf(r) + "（" + Array.from(new Set(r.hits.map((x) => x.extra).filter((e) => /^管轄/.test(e)))).join("；") + "）" : whoOf(r);
+    $("#lkCopy2").addEventListener("click", () => copyT(rowsRes.map((r) => r.code + "\t" + whoOf(r) + "\t" + kLabel(r)).join("\n"), "「案號＋承辦人＋類別」（" + rowsRes.length + " 列）"));
+    $("#lkCopy1").addEventListener("click", () => copyT(rowsRes.map(whoMark).join("\n"), "承辦人欄（" + rowsRes.length + " 列，移轉的會寫「【移轉】」，順序和上面的表一樣）"));
+    $("#lkFromB").addEventListener("click", () => { const b = $("#bText"); if (!b || !b.value.trim()) { note("上面「4. 重複比對」的 B 表還沒有貼東西。"); return; } $("#lkIn").value = b.value; run(); });
+    $("#lkClearIn").addEventListener("click", () => { $("#lkIn").value = ""; run(); });
+    let lt; $("#lkIn").addEventListener("input", () => { clearTimeout(lt); lt = setTimeout(run, 200); });
+    ["lkSrcPage", "lkSrcLedger", "lkSrcFile", "lkFilter"].forEach((id) => $("#" + id).addEventListener("change", run));
+    $("#lkBox").addEventListener("toggle", () => { if ($("#lkBox").open) { sources(); run(); } });
+    new MutationObserver(() => { clearTimeout(lt); lt = setTimeout(() => { if ($("#lkBox").open) { sources(); run(); } }, 300); }).observe($("#tbl tbody"), { childList: true });
+    sources();
   })();
 
 })();
