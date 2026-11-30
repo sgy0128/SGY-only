@@ -402,11 +402,10 @@
     </div>
     <p class="hint">複製的欄位順序和你的登記表一致：承辦人、E化案號、發生案號、發生文號、實際承辦人、案類、文號、收文日期。直接貼到登記表第一個空白列的 A 欄，公式不會被蓋掉。</p>
     <div class="row" style="margin-top:10px">
-      <button id="hoCapBtn" type="button" title="只傳「破獲」的案件">傳送「破獲」案件到登記表…</button>
-      <button id="hoXferBtn" type="button" title="只傳「移轉」的案件">傳送「移轉」案件到登記表…</button>
+      <button id="hoAllBtn" type="button" class="primary" title="把「破獲」和「移轉」的案件一起傳到登記頁">傳送破獲＋移轉案件到登記表…</button>
       <a class="lnkbtn" data-nav="ledger.html" href="ledger.html">開啟破獲移轉登記頁 →</a>
     </div>
-    <p class="hint" id="hoNote">破獲和移轉要分開傳送，傳過去之後還要在登記頁按「加入」確認，不會自動改到你的 Excel。</p>
+    <p class="hint" id="hoNote">破獲和移轉會一起傳送；傳過去之後，登記頁會依類型分別放進對應的工作表，還要在登記頁按「加入」確認，不會自動改到你的 Excel。</p>
   </aside>
   </section>
 
@@ -2056,19 +2055,17 @@
     const note = (t) => { $("#lkMsg").textContent = t || ""; };
 
     /* ---- 傳送破獲／移轉案件到登記頁（兩種分開傳） ---- */
-    function handoff(type) {
-      const rows = pages.filter((r) => !r.skip && r.type === type).map((r) => type === "xfer"
+    function handoffAll() {
+      const mk = (type) => pages.filter((r) => !r.skip && r.type === type).map((r) => type === "xfer"
         ? { type, code: r.code, who: r.realWho || "", dest: r.who, cat: r.cat, docNo: r.docNo, date: r.date }
         : { type, code: r.code, who: r.sticky && r.realWho ? r.realWho : r.who, dest: "", cat: r.cat, docNo: r.docNo, date: r.date });
-      if (!rows.length) { show("目前沒有「" + (type === "xfer" ? "移轉" : "破獲") + "」的案件可以傳送。", "warn"); return; }
-      let o = null; try { o = JSON.parse(lsGet(K_HO) || "null"); } catch (e) {}
-      const keep = o && Array.isArray(o.rows) ? o.rows.filter((x) => x.type !== type) : [];
-      try { localStorage.setItem(K_HO, JSON.stringify({ at: Date.now(), rows: keep.concat(rows) })); } catch (e) { show("瀏覽器不允許儲存資料，無法傳送。", "warn"); return; }
-      const miss = rows.filter((x) => !x.who || !x.docNo || !x.date || (type === "xfer" && !x.dest)).length;
-      show("已傳送 " + rows.length + " 筆「" + (type === "xfer" ? "移轉" : "破獲") + "」案件。到「破獲移轉登記」頁開啟你的登記表 Excel，再按「加入」確認才會寫進去。" + (miss ? " 其中 " + miss + " 筆還有欄位是空的，加入後可以在登記頁補。" : ""), miss ? "warn" : "");
+      const cap = mk("cap"), xf = mk("xfer"), rows = cap.concat(xf);
+      if (!rows.length) { show("目前沒有「破獲」或「移轉」的案件可以傳送。", "warn"); return; }
+      try { localStorage.setItem(K_HO, JSON.stringify({ at: Date.now(), rows })); } catch (e) { show("瀏覽器不允許儲存資料，無法傳送。", "warn"); return; }
+      const miss = cap.filter((x) => !x.who || !x.docNo || !x.date).length + xf.filter((x) => !x.who || !x.docNo || !x.date || !x.dest).length;
+      show("已傳送破獲 " + cap.length + " 筆、移轉 " + xf.length + " 筆。到「破獲移轉登記」頁開啟你的登記表 Excel，再按「加入」確認才會寫進去。" + (miss ? " 其中 " + miss + " 筆還有欄位是空的，加入後可以在登記頁補。" : ""), miss ? "warn" : "");
     }
-    $("#hoCapBtn").addEventListener("click", () => handoff("cap"));
-    $("#hoXferBtn").addEventListener("click", () => handoff("xfer"));
+    $("#hoAllBtn").addEventListener("click", handoffAll);
 
     /* ---- 讀對照檔（xlsx 全部工作表、csv） ---- */
     async function inflate(u8) { const st = new Blob([u8]).stream().pipeThrough(new DecompressionStream("deflate-raw")); return new Uint8Array(await new Response(st).arrayBuffer()); }
