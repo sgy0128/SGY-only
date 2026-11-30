@@ -82,6 +82,13 @@
   tr.last td { background: rgba(59, 130, 246, .10); box-shadow: inset 0 1px 0 #3b82f6, inset 0 -1px 0 #3b82f6; }
   tr.last td:first-child { box-shadow: inset 4px 0 0 #3b82f6, inset 0 1px 0 #3b82f6, inset 0 -1px 0 #3b82f6; font-weight: 700; }
   tr.editing td { box-shadow: inset 0 -2px 0 var(--accent); }
+  .grip { cursor: grab; color: var(--muted); user-select: none; margin-right: 6px; letter-spacing: -2px; }
+  .grip:active { cursor: grabbing; }
+  td.x button.mv { padding: 2px 7px; font-size: .75rem; color: var(--muted); }
+  #tb tr { scroll-margin-top: 40px; scroll-margin-bottom: 8px; }
+  tr.dragging td { opacity: .35; }
+  tr.drop-above td { box-shadow: inset 0 3px 0 #3b82f6; }
+  tr.drop-below td { box-shadow: inset 0 -3px 0 #3b82f6; }
   td.vw { max-width: 22em; overflow: hidden; text-overflow: ellipsis; }
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 8px 18px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; }
   #toast.show { opacity: .95; }
@@ -447,7 +454,7 @@
     const shown = e.cols.filter((c) => c.show);
     const jc = e.cols.find((c) => c.name === "管轄");
     let h = '<div class="pane ' + e.type + '"><div class="row" style="margin-bottom:6px"><span class="kind ' + e.type + '">' + kindLabel(e) + "</span><b>" + esc(e.name) + "</b><span class=\"hint\" style=\"margin:0\">共 " + e.recs.length + " 筆</span></div>" +
-      '<div class="row"><button type="button" id="addBtn" class="primary">＋ 新增一列</button><input id="q" type="text" placeholder="搜尋（承辦人、案號、文號…）" value="' + esc(query) + '" style="width:220px">';
+      '<div class="row"><button type="button" id="addBtn" class="primary">＋ 新增一列</button><button type="button" id="autoBtn" title="先依陳報日期由舊到新，同一天再依小隊、承辦人排（可按「復原上一步」還原）">⇅ 自動排列</button><input id="q" type="text" placeholder="搜尋（承辦人、案號、文號…）" value="' + esc(query) + '" style="width:220px">';
     if (jc) h += '<label class="chk" style="margin-left:8px"><input type="checkbox" id="unlock"' + (unlock ? " checked" : "") + '>要修改「管轄」時才勾選（預設鎖住，避免誤改）</label>';
     h += "</div>";
     h += '<div class="tw"><table><thead><tr><th>#</th>' + shown.map((c) => "<th>" + esc(c.name || c.L + " 欄") + "</th>").join("") + "<th></th></tr></thead><tbody id=\"tb\"></tbody></table></div>";
@@ -480,7 +487,7 @@
   function finishEdit() { const old = editIdx; editIdx = -1; if (old >= 0) refreshRow(old); }
   function rowHtml(e, i) {
     const r = e.recs[i], jc = e.cols.find((c) => c.name === "管轄"), ed = i === editIdx;
-    let h = '<tr data-i="' + i + '" class="' + (newMark.has(e.name + "|" + i) ? "new " : "") + (lastMark === e.name + "|" + i ? "last " : "") + (ed ? "editing" : "") + '"><td class="ro">' + (i + 1) + "</td>";
+    let h = '<tr data-i="' + i + '" class="' + (newMark.has(e.name + "|" + i) ? "new " : "") + (lastMark === e.name + "|" + i ? "last " : "") + (ed ? "editing" : "") + '"><td class="ro"><span class="grip" title="按住這裡拖曳，可以換位置">⋮⋮</span>' + (i + 1) + "</td>";
     e.cols.forEach((c) => {
       if (!c.show) return;
       if (c.kind === "formula") { h += '<td class="ro" data-f="' + c.L + '">' + esc(evalF(e, c, i, r)) + "</td>"; return; }
@@ -491,7 +498,7 @@
       const lock = jc && c.L === jc.L && !unlock;
       h += '<td><input type="text" data-c="' + c.L + '" value="' + esc(r[c.L] || "") + '" spellcheck="false" autocomplete="off"' + (c.name === "承辦人" ? ' list="dlWho"' : c.kind === "text" && document.getElementById ? ' list="dl' + c.L + '"' : "") + (lock ? ' readonly class="lock" title="已鎖住，勾選上方「要修改管轄」才能改"' : "") + (c.kind === "date" ? ' placeholder="yyyy/mm/dd" style="width:8.5em"' : c.kind === "num" ? ' inputmode="numeric" style="width:9em"' : c.name === "E化案號" ? ' style="width:12em"' : c.name === "逾期提醒" ? ' style="width:6.5em"' : "") + "></td>";
     });
-    return h + '<td class="x">' + (ed ? '<button type="button" class="done" title="改好了（Enter 也可以）">完成</button>' : '<button type="button" class="edr" title="修改這一列">✎ 修改</button>') + '<button type="button" class="del" title="刪除這一列">×</button></td></tr>';
+    return h + '<td class="x"><button type="button" class="mv up" title="上移一列">▲</button><button type="button" class="mv dn" title="下移一列">▼</button>' + (ed ? '<button type="button" class="done" title="改好了（Enter 也可以）">完成</button>' : '<button type="button" class="edr" title="修改這一列">✎ 修改</button>') + '<button type="button" class="del" title="刪除這一列">×</button></td></tr>';
   }
   function fillRows() {
     const e = E[cur]; if (!e) return; const tb = $("#tb"); if (!tb) return;
@@ -536,6 +543,13 @@
     if (ev.target.closest("button.done")) { finishEdit(); return; }
     if (ev.target.id === "addBtn") { pushUndo(snap()); addRow(e); return; }
     if (ev.target.id === "unlock") { unlock = ev.target.checked; fillRows(); return; }
+    if (ev.target.id === "autoBtn") { autoSort(e); return; }
+    const mv = ev.target.closest("button.mv");
+    if (mv) {
+      const i = +mv.closest("tr").dataset.i, vis = Array.from(document.querySelectorAll("#tb tr[data-i]")).map((t) => +t.dataset.i), k = vis.indexOf(i), to = vis[k + (mv.classList.contains("up") ? -1 : 1)];
+      if (to != null) moveRec(i, to, true);
+      return;
+    }
     const del = ev.target.closest(".del");
     if (del) {
       const tr = del.closest("tr"), i = +tr.dataset.i;
@@ -568,6 +582,53 @@
     });
     renderAll(); saveDraft();
   });
+  /* ================= 調整順序：按鈕、拖曳、自動排列 ================= */
+  function moveRec(from, to, scroll) {
+    const e = E[cur]; if (!e || from === to || from < 0 || to < 0 || from >= e.recs.length || to >= e.recs.length) return;
+    pushUndo(snap());
+    const r = e.recs.splice(from, 1)[0]; e.recs.splice(to, 0, r);
+    newMark = new Set(); editIdx = -1; lastMark = e.name + "|" + to;
+    renderAll(); saveDraft();
+    if (scroll) { const tr = $('#tb tr[data-i="' + to + '"]'); if (tr) tr.scrollIntoView({ block: "nearest" }); }
+  }
+  function autoSort(e) {
+    const cD = e.cols.find((c) => c.name === "陳報日期"), cW = e.cols.find((c) => c.name === "承辦人"), cT = e.cols.find((c) => c.name === "小隊");
+    if (!cD) { toast("這個分頁找不到「陳報日期」欄，沒辦法自動排列"); return; }
+    const teamOrder = []; roster.forEach((n) => { const t = rosterTeam[n]; if (t && !teamOrder.includes(t)) teamOrder.push(t); });
+    const rank = (arr, v) => { const k = arr.indexOf(v); return k < 0 ? 9999 : k; };
+    const who = (r) => (cW ? String(r[cW.L] || "").trim() : "");
+    const team = (r) => (cT && cT.kind !== "formula" ? String(r[cT.L] || "").trim() : "") || rosterTeam[who(r)] || "";
+    const dt = (r) => { const d = parseDateStr(r[cD.L] || ""); return d.ok && !d.empty ? d.serial : Infinity; };
+    const keyed = e.recs.map((r, i) => ({ r, i, d: dt(r), t: team(r), w: who(r) }));
+    keyed.sort((a, b) => (a.d === b.d ? 0 : a.d < b.d ? -1 : 1) || rank(teamOrder, a.t) - rank(teamOrder, b.t) || a.t.localeCompare(b.t, "zh-TW") || rank(roster, a.w) - rank(roster, b.w) || a.w.localeCompare(b.w, "zh-TW") || a.i - b.i);
+    if (keyed.every((k, j) => k.i === j)) { toast("已經是這個順序了"); return; }
+    pushUndo(snap()); e.recs = keyed.map((k) => k.r); newMark = new Set(); editIdx = -1; lastMark = null;
+    renderAll(); saveDraft(); toast("已依陳報日期排好（可按「復原上一步」還原）");
+  }
+  let dragFrom = -1;
+  const clearDrop = () => document.querySelectorAll("#tb tr.drop-above, #tb tr.drop-below, #tb tr.dragging").forEach((t) => t.classList.remove("drop-above", "drop-below", "dragging"));
+  const endDrag = () => { dragFrom = -1; clearDrop(); document.querySelectorAll("#tb tr[draggable=true]").forEach((t) => { t.draggable = false; }); };
+  panes.addEventListener("mousedown", (ev) => { const g = ev.target.closest && ev.target.closest(".grip"); if (g) g.closest("tr").draggable = true; });
+  panes.addEventListener("mouseup", () => { if (dragFrom < 0) document.querySelectorAll("#tb tr[draggable=true]").forEach((t) => { t.draggable = false; }); });
+  panes.addEventListener("dragstart", (ev) => {
+    const tr = ev.target.closest && ev.target.closest("tr"); if (!tr || !tr.draggable) return;
+    dragFrom = +tr.dataset.i; ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text/plain", String(dragFrom)); tr.classList.add("dragging");
+  });
+  panes.addEventListener("dragover", (ev) => {
+    if (dragFrom < 0) return;
+    const tw = $(".tw"); if (tw) { const b = tw.getBoundingClientRect(); if (ev.clientY < b.top + 50) tw.scrollTop -= 14; else if (ev.clientY > b.bottom - 50) tw.scrollTop += 14; }
+    const tr = ev.target.closest && ev.target.closest("#tb tr[data-i]"); if (!tr) return;
+    ev.preventDefault(); document.querySelectorAll("#tb tr.drop-above, #tb tr.drop-below").forEach((t) => t.classList.remove("drop-above", "drop-below"));
+    const b = tr.getBoundingClientRect(); tr.classList.add(ev.clientY < b.top + b.height / 2 ? "drop-above" : "drop-below");
+  });
+  panes.addEventListener("drop", (ev) => {
+    if (dragFrom < 0) return;
+    const tr = ev.target.closest && ev.target.closest("#tb tr[data-i]"); if (!tr) { endDrag(); return; }
+    ev.preventDefault();
+    const from = dragFrom, below = tr.classList.contains("drop-below"); let to = +tr.dataset.i + (below ? 1 : 0); if (from < to) to--;
+    endDrag(); moveRec(from, to, false);
+  });
+  panes.addEventListener("dragend", endDrag);
   const blankRec = (e) => { const v = {}; e.cols.forEach((c) => { if (c.kind !== "formula") v[c.L] = ""; }); return v; };
   function addRow(e, focusL) {
     e.recs.push(blankRec(e)); const i = e.recs.length - 1; query = ""; editIdx = i; lastMark = e.name + "|" + i; renderAll(); saveDraft();
