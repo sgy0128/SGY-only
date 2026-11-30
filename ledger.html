@@ -72,6 +72,12 @@
   td.x button { padding: 2px 9px; color: var(--danger); }
   tr.hl td { background: var(--accent-soft); }
   tr.new td { background: var(--warn-bg); }
+  tr.copied td { background: var(--accent-soft); }
+  .docc { cursor: copy; font-weight: 600; font-variant-numeric: tabular-nums; padding: 2px 4px; border-radius: 4px; border-bottom: 1px dotted var(--muted); }
+  .docc:hover, .docc:focus-visible { background: var(--accent-soft); outline: none; }
+  td button.ed { padding: 0 6px; font-size: .8rem; color: var(--muted); margin-left: 4px; }
+  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 8px 18px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; }
+  #toast.show { opacity: .95; }
   .stat table { max-width: 560px; }
   .stat td, .stat th { text-align: right; padding: 4px 10px; }
   .stat td:first-child, .stat th:first-child, .stat td:nth-child(2), .stat th:nth-child(2) { text-align: left; }
@@ -126,6 +132,7 @@
   </section>
 
   <div id="msg" role="status"></div>
+  <div id="toast" aria-live="polite"></div>
 
   <section id="work" hidden>
     <div id="hoBar" class="banner" style="margin-bottom:12px" hidden></div>
@@ -431,6 +438,28 @@
     h += "</div>";
     $("#panes").innerHTML = h; fillRows();
   }
+  const docInner = (v) => '<span class="docc" role="button" tabindex="0" title="點一下複製文號">' + esc(String(v).trim()) + '</span><button type="button" class="ed" title="編輯文號">✎</button>';
+  let toastT = 0;
+  function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 1200); }
+  async function copyText(t) {
+    try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
+    try { const a = document.createElement("textarea"); a.value = t; a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); const ok = document.execCommand("copy"); a.remove(); return ok; } catch (e) { return false; }
+  }
+  async function copyDoc(span) {
+    const td = span.closest("td"), tr = td.closest("tr"), e = E[cur], t = String(e.recs[+tr.dataset.i][td.dataset.doc] || "").trim();
+    const ok = await copyText(t);
+    document.querySelectorAll("#tb tr.copied").forEach((x) => x.classList.remove("copied")); tr.classList.add("copied");
+    toast(ok ? "已複製文號 " + t : "複製失敗，請手動選取");
+  }
+  function editDoc(td) {
+    const e = E[cur], tr = td.closest("tr"), c = e.cols.find((x) => x.L === td.dataset.doc), v = e.recs[+tr.dataset.i][c.L] || "";
+    td.innerHTML = '<input type="text" data-c="' + c.L + '" value="' + esc(v) + '" spellcheck="false" autocomplete="off"' + (c.kind === "num" ? ' inputmode="numeric" style="width:9em"' : "") + ">";
+    const inp = td.querySelector("input"); inp.focus(); inp.select();
+  }
+  function viewDoc(td) {
+    const e = E[cur], tr = td.closest("tr"), v = e.recs[+tr.dataset.i][td.dataset.doc];
+    if (String(v || "").trim() !== "") td.innerHTML = docInner(v);
+  }
   function rowHtml(e, i) {
     const r = e.recs[i], jc = e.cols.find((c) => c.name === "管轄");
     let h = '<tr data-i="' + i + '"' + (newMark.has(e.name + "|" + i) ? ' class="new"' : "") + "><td class=\"ro\">" + (i + 1) + "</td>";
@@ -438,6 +467,7 @@
       if (!c.show) return;
       if (c.kind === "formula") { h += '<td class="ro" data-f="' + c.L + '">' + esc(evalF(e, c, i, r)) + "</td>"; return; }
       const lock = jc && c.L === jc.L && !unlock;
+      if (c.name === "文號" && String(r[c.L] || "").trim() !== "") { h += '<td data-doc="' + c.L + '">' + docInner(r[c.L]) + "</td>"; return; }   /* 有文號：點一下複製，旁邊的 ✎ 才能改 */
       h += '<td><input type="text" data-c="' + c.L + '" value="' + esc(r[c.L] || "") + '" spellcheck="false" autocomplete="off"' + (c.name === "承辦人" ? ' list="dlWho"' : c.kind === "text" && document.getElementById ? ' list="dl' + c.L + '"' : "") + (lock ? ' readonly class="lock" title="已鎖住，勾選上方「要修改管轄」才能改"' : "") + (c.kind === "date" ? ' placeholder="yyyy/mm/dd" style="width:8.5em"' : c.kind === "num" ? ' inputmode="numeric" style="width:9em"' : c.name === "E化案號" ? ' style="width:12em"' : "") + "></td>";
     });
     return h + '<td class="x"><button type="button" class="del" title="刪除這一列">×</button></td></tr>';
@@ -480,6 +510,8 @@
   });
   panes.addEventListener("click", (ev) => {
     const e = E[cur];
+    const dc = ev.target.closest(".docc"); if (dc) { copyDoc(dc); return; }
+    const eb = ev.target.closest("button.ed"); if (eb) { editDoc(eb.closest("td")); return; }
     if (ev.target.id === "addBtn") { pushUndo(snap()); addRow(e); return; }
     if (ev.target.id === "unlock") { unlock = ev.target.checked; fillRows(); return; }
     const del = ev.target.closest(".del");
@@ -489,6 +521,11 @@
       if (e.type === "xfer" && !confirm("確定要刪除移轉卷第 " + (i + 1) + " 列嗎？\n" + (wc ? r[wc.L] : "") + "　" + (cc ? r[cc.L] : "") + "\n（刪除後可按「復原上一步」救回）")) return;
       pushUndo(snap()); e.recs.splice(i, 1); newMark = new Set(); renderAll(); saveDraft();
     }
+  });
+  panes.addEventListener("keydown", (ev) => { if ((ev.key === "Enter" || ev.key === " ") && ev.target.classList && ev.target.classList.contains("docc")) { ev.preventDefault(); copyDoc(ev.target); } });
+  panes.addEventListener("focusout", (ev) => {
+    if (!ev.target.matches || !ev.target.matches("td[data-doc] input")) return;
+    const td = ev.target.closest("td"); setTimeout(() => { if (td.isConnected && td.querySelector("input")) viewDoc(td); }, 0);   /* 改完（或沒改）離開，就回到「點一下複製」的樣子 */
   });
   panes.addEventListener("keydown", (ev) => {
     if (ev.key !== "Enter" || !ev.target.matches("td input") || ev.isComposing) return;
