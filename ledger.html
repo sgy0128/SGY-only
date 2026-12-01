@@ -755,12 +755,15 @@
         if (cDate) { const d = parseDateStr(r.date || ""); rec[cDate.L] = d.ok && !d.empty ? d.str : r.date || ""; }
         if (cCode) rec[cCode.L] = r.code || ""; if (cJur) rec[cJur.L] = r.dest || "";
         if (cTeam && cWho && rosterTeam[rec[cWho.L]]) rec[cTeam.L] = rosterTeam[rec[cWho.L]];
-        e.recs.push(rec); newMark.add(e.name + "|" + i);
+        e.recs.push(rec); q.recs = (q.recs || []).concat([rec]);
       });
     });
+    /* 加入後自動排列（番號分組、組內依陳報日期），新加入的列用物件找回位置標黃底 */
+    newMark = new Set();
+    plans.forEach((q) => { if (!q.add.length) return; try { sortRecs(q.e); } catch (x) {} q.recs.forEach((rec) => { const k = q.e.recs.indexOf(rec); if (k >= 0) newMark.add(q.e.name + "|" + k); }); });
     cur = E.indexOf(plans.find((q) => q.add.length).e);
     renderAll(); saveDraft(); markDone();
-    show("已加入 " + plans.filter((q) => q.add.length).map((q) => "「" + q.e.name + "」" + q.add.length + " 筆").join("、") + "（黃底的列是剛加入的），請檢查後再匯出。" + (nSkip ? "另有 " + nSkip + " 筆因重複而略過。" : ""));
+    show("已加入 " + plans.filter((q) => q.add.length).map((q) => "「" + q.e.name + "」" + q.add.length + " 筆").join("、") + "（已自動排列，黃底的列是剛加入的），請檢查後再匯出。" + (nSkip ? "另有 " + nSkip + " 筆因重複而略過。" : ""));
   }
   function markDone() { lsDel(K_HO); checkHandoff(); }
 
