@@ -62,6 +62,7 @@
   a.tool.register { --c: #2f855a; --cs: rgba(47,133,90,.14); }
   a.tool.ledger { --c: #b45309; --cs: rgba(180,83,9,.14); }
   :root[data-theme="dark"] a.tool.ledger { --c: #fbbf24; --cs: rgba(251,191,36,.16); }
+  a.tool.filter { --c: var(--rose); --cs: var(--rose-soft); }
   a.tool.mobile { --c: var(--purple); --cs: var(--purple-soft); }
   a.tool.rate { --c: #0e7490; --cs: rgba(14,116,144,.14); }
   :root[data-theme="dark"] a.tool.rate { --c: #5fd0e8; --cs: rgba(95,208,232,.16); }
@@ -92,7 +93,7 @@
   <header class="top">
     <div class="wrap">
       <h1>SGY工具箱</h1>
-      <p class="sub">流水號核對、陳報單登記、破獲移轉卷登記、流水號管制表、破獲率試算（含手機版），集中在這裡。選一個工具開始吧。</p>
+      <p class="sub">流水號核對、陳報單登記、破獲移轉卷登記、流水號管制表、破獲率試算（含手機版）、案件資料篩選，集中在這裡。選一個工具開始吧。</p>
       <span class="badge"><span class="dot"></span>檔案預設只在你的瀏覽器內處理，不會上傳</span>
     </div>
   </header>
@@ -145,6 +146,15 @@
           <div class="tags"><span>匯入 .xls</span><span>尚須輸入數</span><span>常用字句</span></div>
           <span class="go">開啟工具 →</span>
         </a>
+        <a class="tool filter" href="case-report-filter.html" data-nav="case-report-filter.html">
+          <span class="ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>
+          </span>
+          <h2>案件資料篩選</h2>
+          <p>匯入刑事案件報告書（移送書）PDF，勾選要的欄位與關係人，輸入身分證與表號後複製或列印。</p>
+          <div class="tags"><span>匯入移送書</span><span>勾選關係人</span><span>複製、列印</span></div>
+          <span class="go">開啟工具 →</span>
+        </a>
         <a class="tool mobile" href="clearance-rate-mobile.html" data-nav="clearance-rate-mobile.html">
           <span class="ico" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/><path d="M9.5 14v-2M12 14V8.5M14.5 14v-3.5"/></svg>
@@ -164,6 +174,7 @@
           <li>「流水號核對與合併」和「陳報單登記」第一次開啟需要連網，用來載入 PDF 處理元件。</li>
           <li>「陳報單登記」的 AI 輔助是選用功能，要自己填入金鑰並勾選才會啟用；啟用後會把頁面圖片送到 Google Gemini 辨識，請先確認單位規定。</li>
           <li>「陳報單登記」最下面有「重複比對」和「案號查承辦人」；「破獲移轉卷登記」開啟你的登記表 Excel 編輯，編輯到一半的內容會暫存在這台電腦的瀏覽器裡，但最後一定要按「匯出 Excel」才會存成檔案。</li>
+          <li>「案件資料篩選」匯入的移送書 PDF 只在瀏覽器內讀取，不會上傳；第一次開啟需要連網載入 PDF 讀取元件，只能讀有文字的 PDF（掃描檔讀不到）。</li>
           <li>「流水號管制表」的資料存在這台電腦的這個瀏覽器裡，換電腦或清除瀏覽資料就會消失，請定期用「備份（JSON）」或「匯出 Excel」留一份。</li>
           <li>「流水號管制表」的匯出／匯入 Excel 需要連網載入元件；JSON 備份不需要。</li>
           <li>「破獲率試算」的資料同樣存在這台電腦的這個瀏覽器裡，請定期按「備份 JSON」；匯入系統報表 .xls 不需要連網。</li>

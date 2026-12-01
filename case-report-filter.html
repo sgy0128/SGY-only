@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>案件資料篩選</title>
+<script>(function(){var t=null,m=location.search.match(/[?&]theme=(dark|light)/);try{if(m){t=m[1];localStorage.setItem("pdf-tools-theme",t)}else t=localStorage.getItem("pdf-tools-theme")}catch(e){if(m)t=m[1]}document.documentElement.dataset.theme=t==="dark"?"dark":"light"})();</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23c2255c'/%3E%3Cpath d='M14 16h36L36 33v14l-8 4V33z' fill='white'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:light;--bg:#fbfcfe;--card:#ffffff;--line:#e3e9f2;--ink:#19263a;--sub:#5d6b82;--main:#2563eb;--mainbg:#e5eeff;--warn:#b45309;--th:#f0f4fa;--dropbg:#f4f8ff;--dropline:#9db6dd;--ybg:#fff7e6;--yline:#e0a84a;--ok:#177a3c;--bad:#c0392b;--accent:#2563eb}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1724;--card:#172133;--line:#2a3750;--ink:#e7edf7;--sub:#94a3bb;--main:#6b9bff;--mainbg:#1b2c52;--warn:#f0b36a;--th:#1d2a40;--dropbg:#14233f;--dropline:#3a5288;--ybg:#3a3014;--yline:#7a5f1e;--ok:#5fd3a0;--bad:#ff8a80;--accent:#6b9bff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+header{max-width:2600px;margin:0 auto;padding:20px 12px 0;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:1.5rem;line-height:1.3}
+header p{margin:2px 0 0;font-size:13px;color:var(--sub)}
+header .btns{display:flex;gap:8px}
+main{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:16px;padding:16px 12px 64px;max-width:2600px;margin:0 auto}
+@media(max-width:860px){main{grid-template-columns:1fr;padding:12px}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.card h2{margin:0 0 10px;font-size:15px}
+label{cursor:pointer}
+.fields label{display:block;padding:3px 0}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+button{font:inherit;color:var(--ink);border:1px solid var(--line);background:var(--card);border-radius:7px;padding:4px 10px;cursor:pointer}
+button:hover{background:var(--mainbg);border-color:var(--main)}
+button.primary{background:var(--main);color:#fff;border-color:var(--main)}
+:root[data-theme="dark"] button.primary{color:#0b1220}
+button.primary:hover{background:var(--main);filter:brightness(.92)}
+header button{font-weight:600;padding:6px 16px}
+input[type=search],input[type=text]{font:inherit;background:var(--card);color:var(--ink);padding:5px 9px;border:1px solid var(--line);border-radius:7px;min-width:0}
+input[type=search]{flex:1;min-width:120px}
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:2px 8px;max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:7px;padding:6px 8px}
+.people label{white-space:nowrap}
+.people .rel{color:var(--sub);font-size:11.5px}
+.note{color:var(--warn);font-size:12px}
+.hint{color:var(--sub);font-size:12.5px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.chip{border:1px solid var(--line);border-radius:16px;padding:2px 11px;background:var(--card);cursor:pointer;user-select:none}
+.chip.on{background:var(--mainbg);border-color:var(--main);color:var(--main);font-weight:600}
+.chip.part{background:var(--ybg);border-color:var(--yline)}
+textarea{width:100%;min-height:340px;font:14px/1.7 "Noto Sans TC","Microsoft JhengHei",monospace;padding:10px;border:1px solid var(--line);border-radius:7px;resize:vertical;background:var(--card);color:var(--ink)}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid var(--line);padding:4px 9px;text-align:left}
+th{background:var(--th)}
+td.n{width:42px;text-align:center;color:var(--sub)}
+td input{width:100%;border:0;color:var(--ink);font:inherit;letter-spacing:1px;padding:2px 0;background:transparent}
+td input.up{text-transform:uppercase}
+td input:focus{outline:2px solid var(--main);outline-offset:2px;background:var(--card)}
+td input.bad{color:var(--bad)}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1f2933;color:#fff;border:1px solid #475569;padding:8px 18px;border-radius:20px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+.toast.on{opacity:1}
+
+/* ===== 工具箱共用：頂部列 ===== */
+[hidden]{display:none!important}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;height:56px;margin:0;padding:0 24px;background:var(--card);border-bottom:1px solid var(--line)}
+.home{display:inline-flex;align-items:center;gap:8px;padding:5px 14px 5px 6px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);text-decoration:none;font-size:.88rem;font-weight:600;white-space:nowrap;transition:border-color .15s,color .15s}
+.home .hi{width:26px;height:26px;border-radius:50%;background:var(--mainbg);color:var(--main);display:flex;align-items:center;justify-content:center}
+.home .hi svg{width:14px;height:14px}
+.home:hover,.home:focus-visible{border-color:var(--main);color:var(--main);outline:none}
+.theme-btn{display:inline-flex;align-items:center;gap:6px;margin-left:auto;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:.85rem;cursor:pointer;white-space:nowrap}
+.theme-btn svg{width:16px;height:16px}
+.theme-btn .i-sun,.theme-btn .lbl-light{display:none}
+:root[data-theme="dark"] .theme-btn .i-sun,:root[data-theme="dark"] .theme-btn .lbl-light{display:inline}
+:root[data-theme="dark"] .theme-btn .i-moon,:root[data-theme="dark"] .theme-btn .lbl-dark{display:none}
+
+/* 匯入區 */
+.drop{border:2px dashed var(--dropline);border-radius:10px;padding:18px 12px;text-align:center;background:var(--dropbg);cursor:pointer;transition:.15s}
+.drop:hover,.drop.over{background:var(--mainbg);border-color:var(--main)}
+.drop b{display:block;font-size:15px;color:var(--main)}
+.drop span{font-size:12.5px;color:var(--sub)}
+.status{margin-top:8px;font-size:13px}
+.status.ok{color:var(--ok)}.status.err{color:var(--bad)}
+.kv{display:grid;grid-template-columns:78px 1fr;gap:6px 8px;align-items:center}
+.kv label{color:var(--sub);font-size:13px;cursor:default}
+.kv input{width:100%}
+.extra{background:var(--ybg);border:1px solid var(--yline);border-radius:8px;padding:8px 10px;margin-top:8px;font-size:13px}
+.extra button{padding:1px 8px;margin:2px 3px 2px 0}
+
+/* ===== 列印 ===== */
+#sheet{display:none}
+@media print{
+  @page{size:A4;margin:16mm}
+  body{background:#fff;font-size:12pt}
+  header,main,.toast,.topbar{display:none!important}
+  #sheet{display:block;color:#000}
+  #sheet h1{font-size:16pt;text-align:center;margin:0 0 10px}
+  #sheet h3{font-size:12pt;margin:14px 0 4px}
+  #sheet table{page-break-inside:auto;margin-bottom:6px}
+  #sheet tr{page-break-inside:avoid}
+  #sheet th,#sheet td{border:1px solid #000;padding:4px 8px;font-size:11.5pt}
+  #sheet th{background:#eee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #sheet td.k{width:110px;background:#f3f3f3;font-weight:600}
+  #sheet td.blank{height:26px}
+}
+</style>
+</head>
+<body>
+<div class="topbar"><a class="home" data-nav="index.html" href="index.html" title="回到工具箱首頁"><span class="hi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></span>工具箱首頁</a><button class="theme-btn" id="themeBtn" type="button" aria-label="切換深色或淺色主題" title="切換深色或淺色主題"><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="lbl-dark">深色</span><span class="lbl-light">淺色</span></button></div>
+<header>
+  <div>
+    <h1>案件資料篩選</h1>
+    <p>匯入刑事案件報告書（移送書）PDF → 勾選要的資料 → 輸入身分證／表號 → 複製或列印</p>
+  </div>
+  <div class="btns">
+    <button id="pick">📂 匯入移送書 PDF</button>
+    <button id="print">🖨 列印</button>
+  </div>
+</header>
+<input type="file" id="file" accept="application/pdf,.pdf" hidden>
+
+<main>
+  <section>
+    <div class="card">
+      <h2>1. 匯入移送書</h2>
+      <div class="drop" id="drop">
+        <b>把移送書 PDF 拖到這裡，或點此選擇檔案</b>
+        <span>檔案只在你的瀏覽器內讀取，不會上傳</span>
+      </div>
+      <div class="status" id="status"></div>
+      <button id="diag" style="display:none;margin-top:6px">複製診斷資料（讀不到名冊時用）</button>
+    </div>
+
+    <div class="card">
+      <h2>2. 案件資料（可直接修改）</h2>
+      <div class="kv">
+        <label>移送單位</label><input type="text" id="f_unit">
+        <label>發文日期</label><input type="text" id="f_date">
+        <label>發文字號</label><input type="text" id="f_no">
+        <label>流水編號</label><input type="text" id="f_serial">
+        <label>犯罪時間</label><input type="text" id="f_time">
+      </div>
+    </div>
+
+    <div class="card fields">
+      <h2>3. 要輸出的欄位</h2>
+      <label><input type="checkbox" data-f="unit" checked> 移送單位</label>
+      <label><input type="checkbox" data-f="date" checked> 發文日期</label>
+      <label><input type="checkbox" data-f="no" checked> 發文字號</label>
+      <label><input type="checkbox" data-f="serial" checked> 流水編號</label>
+      <label><input type="checkbox" data-f="suspects" checked> 犯嫌清冊（姓名＋身分證）</label>
+      <label><input type="checkbox" data-f="people" checked> 關係人（姓名＋身分證＋表號）</label>
+      <label><input type="checkbox" data-f="time" checked> 犯罪時間</label>
+    </div>
+
+
+    <div class="card">
+      <h2>4. 選擇關係人 <span class="hint">（已選 <span id="cnt">0</span> / <span id="tot">0</span> 人）</span></h2>
+      <div class="chips" id="chips"></div>
+      <div class="row">
+        <input type="search" id="q" placeholder="搜尋姓名…">
+        <button id="all">全選</button>
+        <button id="none">全不選</button>
+        <button id="inv">反向選取</button>
+      </div>
+      <div class="people" id="plist"></div>
+      <div class="extra" id="extra" style="display:none"></div>
+      <div class="row" style="margin-top:10px">
+        <input type="text" id="addName" placeholder="手動新增關係人姓名" style="flex:1">
+        <button id="addBtn">新增</button>
+      </div>
+      <p class="hint">上方標籤可整類一起勾選／取消（例如不要「同案共犯」）。</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="card">
+      <h2>輸出文字</h2>
+      <div class="row">
+        <button class="primary" id="copyAll">複製全部</button>
+        <button id="copySus">複製犯嫌（貼 Excel）</button>
+        <button id="copyPpl">複製關係人（貼 Excel）</button>
+      </div>
+      <textarea id="out" spellcheck="false"></textarea>
+      <p class="hint">文字框可直接手動修改；重新勾選或輸入資料後會重新產生。</p>
+    </div>
+
+    <div class="card">
+      <h2>犯嫌清冊</h2>
+      <table id="sus"><thead><tr><th>#</th><th>姓名</th><th>身分證統一編號</th></tr></thead><tbody></tbody></table>
+      <p class="hint" id="susEmpty">尚無資料，請先匯入移送書。</p>
+    </div>
+
+    <div class="card">
+      <h2>關係人名冊（直接輸入身分證字號、表號）</h2>
+      <table id="vt">
+        <thead><tr><th>#</th><th style="width:22%">姓名</th><th>身分證字號</th><th style="width:22%">表號</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="hint" id="vEmpty">尚未選取任何關係人。</p>
+    </div>
+  </section>
+</main>
+
+<div id="sheet"></div>
+<div class="toast" id="toast">已複製</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+/*PARSER-START*/
+/* 輸入：pages = [ [ {x,y,w,s}, ... ], ... ]（每頁的文字片段與座標）
+   輸出：{unit,date,no,serial,time,suspects:[{name,id}],people:[{name,rel}],mentioned:[姓名...]} */
+function groupLines(items, tol){
+  tol = tol || 3;
+  const sorted = items.slice().sort((a,b)=> b.y-a.y || a.x-b.x);
+  const lines = [];
+  for(const it of sorted){
+    let ln = lines.find(l=>Math.abs(l.y-it.y)<=tol);
+    if(!ln){ ln = {y:it.y, items:[]}; lines.push(ln); }
+    ln.items.push(it);
+  }
+  for(const l of lines){
+    l.items.sort((a,b)=>a.x-b.x);
+    let s='', end=null;
+    for(const it of l.items){
+      if(end!==null && it.x-end>8) s+=' ';
+      s += it.s; end = it.x+(it.w||0);
+    }
+    l.text = s; l.x = l.items[0].x;
+  }
+  lines.sort((a,b)=>b.y-a.y);
+  return lines;
+}
+
+function explode(it){
+  if(!/\s/.test(it.s.trim())) return [it];
+  const res=[], cw=(it.w||0)/Math.max(it.s.length,1), re=/\S+/g; let m;
+  while((m=re.exec(it.s))) res.push({x:it.x+cw*m.index, y:it.y, w:cw*m[0].length, s:m[0]});
+  return res;
+}
+function parseReport(pages){
+  pages = pages.map(arr=>[].concat(...arr.map(explode)));
+  const out = {unit:'',date:'',no:'',serial:'',time:'',suspects:[],people:[],mentioned:[]};
+  const lines = pages.map(arr=>groupLines(arr));
+  const flat = []; lines.forEach((ls,pi)=>ls.forEach(l=>flat.push(Object.assign({p:pi+1},l))));
+
+  /* --- 抬頭資料 --- */
+  for(const l of flat){
+    const t = l.text.replace(/\s+/g,' ');
+    if(!out.unit && /報告書/.test(t)){
+      const m = t.replace(/\s/g,'').match(/^(.*?)(?:刑事案件報告書|案件報告書|報告書)/);
+      if(m && m[1]) out.unit = m[1];
+    }
+    if(!out.date){ const m = t.match(/發文日期[：:]\s*(\S+)/); if(m) out.date = m[1]; }
+    if(!out.no){ const m = t.match(/發文字號[：:]\s*(\S+)/); if(m) out.no = m[1]; }
+    if(!out.serial){ const m = t.match(/流水編號\s*[：:]?\s*(\d{6,})/); if(m) out.serial = m[1]; }
+  }
+
+  /* --- 犯罪嫌疑人／關係人名冊（依座標） --- */
+  const pageItems = pages.map((arr,pi)=>arr.map(it=>Object.assign({p:pi+1},it)));
+  const all = [].concat(...pageItems).sort((a,b)=> a.p-b.p || b.y-a.y || a.x-b.x);
+  const key = (p,y)=>p*10000-y;
+  /* 性別欄位的 x：優先用單獨出現的「男／女」的眾數（不依賴表頭怎麼被切字） */
+  const cnt = {};
+  for(const it of all){ if(/^[男女]$/.test(it.s.trim()) && it.x>90 && it.x<260){ const k=Math.round(it.x/4)*4; cnt[k]=(cnt[k]||0)+1; } }
+  let gCol = null, gBest = 0;
+  for(const k in cnt){ if(cnt[k]>gBest){ gBest=cnt[k]; gCol=+k; } }
+  let section='suspects', relX=null;
+  const recs=[], names=[];
+  const HEAD = /^(犯罪嫌疑人|關係人|性別|年齡|出生日期|職業|出生地|何種關係|照片|身分證|統一編號)$/;
+  const posOf = (it, word)=>{ const i = it.s.indexOf(word); return it.x + (it.w/Math.max(it.s.length,1))*i; };
+  if(gCol===null) return out;
+  for(const it of all){
+    const s = it.s.trim();
+    if(it.x<100 && /^犯罪嫌疑人/.test(s)){ section='suspects'; }
+    if(it.x<100 && /^關係人/.test(s) && (s.length<=3 || /性別/.test(s))){ section='people'; }
+    if(/何種關係/.test(s)) relX = posOf(it,'何種關係');
+    if(it.x<100 && (/^選任辯護人/.test(s) || /^上列嫌犯/.test(s) || s==='犯罪時間')){ section=null; continue; }
+    if(!section) continue;
+    if(/^[男女]$/.test(s) && Math.abs(it.x-gCol)<=12){
+      recs.push({sec:section, sex:s, p:it.p, y:it.y, k:key(it.p,it.y), name:'', id:'', rel:''});
+    } else if(it.x>=40 && it.x<gCol-25 && /^[\u3400-\u9fffA-Za-z·．・]{2,8}$/.test(s) && !HEAD.test(s)){
+      names.push(it);
+    }
+  }
+  for(const n of names){
+    const nk = key(n.p,n.y);
+    let best=null;
+    for(const r of recs){ if(r.k<=nk+4 && (!best || r.k>best.k)) best=r; }
+    if(best && !best.name) best.name = n.s.trim();
+  }
+  for(const r of recs){
+    const row = pageItems[r.p-1].filter(it=>Math.abs(it.y-r.y)<=12);
+    const idIt = row.find(it=>/^[A-Z][0-9A-D]\d{8}$/.test(it.s.trim()));
+    if(idIt) r.id = idIt.s.trim();
+    if(r.id) r.sec='suspects';
+    if(relX===null) relX = gCol+280;
+    if(r.sec==='people'){
+      r.rel = row.filter(it=>it.x>=relX-12 && /^[㐀-鿿]{2,8}$/.test(it.s.trim()))
+                 .sort((a,b)=>a.x-b.x).map(it=>it.s.trim()).join('');
+    }
+  }
+  for(const r of recs){
+    if(!r.name) continue;
+    if(r.sec==='suspects') out.suspects.push({name:r.name, id:r.id});
+    else out.people.push({name:r.name, rel:r.rel||'關係人'});
+  }
+
+  /* --- 犯罪時間 --- */
+  const timeRe = /^(?:民國)?\d{2,3}年/;
+  const cont   = /^[至\d年月日時分止~－\-、，,（）()]+$/;
+  for(let pi=0; pi<lines.length && !out.time; pi++){
+    const ls = lines[pi];
+    const li = ls.findIndex(l=>l.x<100 && /犯罪時間/.test(l.text));
+    if(li<0) continue;
+    const L = ls[li];
+    const cands = ls.filter(l=>l.x>=110 && Math.abs(l.y-L.y)<=30 && timeRe.test(l.text.replace(/\s+/g,'')));
+    if(!cands.length) continue;
+    cands.sort((a,b)=>Math.abs(a.y-L.y)-Math.abs(b.y-L.y));
+    const first = cands[0];
+    let txt = first.text.replace(/\s+/g,'');
+    let idx = ls.indexOf(first), last = first;
+    while(idx+1<ls.length){
+      const nx = ls[idx+1];
+      const t = nx.text.replace(/\s+/g,'');
+      if(nx.x>=110 && last.y-nx.y<=16 && cont.test(t)){ txt += t; last = nx; idx++; } else break;
+    }
+    out.time = txt;
+  }
+
+  /* --- 犯罪事實文中出現的被害人（用來找名冊漏列的人） --- */
+  const body = flat.filter(l=>!/^第\s*\d+\s*頁/.test(l.text.replace(/\s+/g,' ').trim()))
+                   .map(l=>l.text.replace(/\s+/g,'')).join('');
+  const seen = new Set(out.people.map(p=>p.name).concat(out.suspects.map(s=>s.name)));
+  const found = [];
+  const add = n=>{ if(n && !seen.has(n) && !found.includes(n)) found.push(n); };
+  let m, re1 = /被害人([一-鿿]{2,4})於如附件/g;
+  while((m=re1.exec(body))) add(m[1]);
+  let re2 = /被害人((?:[一-鿿]{2,4}、)+[一-鿿]{2,4})(?=等|[，。；]|遭|於)/g;
+  while((m=re2.exec(body))) m[1].split('、').forEach(add);
+  out.mentioned = found;
+  return out;
+}
+/*PARSER-END*/
+
+/* ================= 介面 ================= */
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const S = {unit:'',date:'',no:'',serial:'',time:'',suspects:[],people:[],mentioned:[]};
+const ids = {}, forms = {};
+let uid = 0, lastPages = null;
+
+const okId = v => !v || /^[A-Z][A-Z0-9]\d{8}$/.test(v);
+const picked = () => S.people.filter(p=>p.on);
+const on = k => document.querySelector(`[data-f=${k}]`).checked;
+const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function setStatus(msg, cls){ const e=$('#status'); e.textContent=msg||''; e.className='status '+(cls||''); }
+
+function loadResult(r, fname){
+  S.unit=r.unit; S.date=r.date; S.no=r.no; S.serial=r.serial; S.time=r.time;
+  S.suspects = r.suspects.slice();
+  S.mentioned = r.mentioned.slice();
+  for(const k in ids) delete ids[k]; for(const k in forms) delete forms[k];
+  S.people = r.people.map(p=>({k:++uid, name:p.name, rel:p.rel, on:!/共犯|嫌疑|被告/.test(p.rel), manual:false}));
+  $('#f_unit').value=S.unit; $('#f_date').value=S.date; $('#f_no').value=S.no; $('#f_serial').value=S.serial; $('#f_time').value=S.time;
+  renderAll();
+  const miss = [];
+  if(!S.unit) miss.push('移送單位'); if(!S.date) miss.push('發文日期'); if(!S.no) miss.push('發文字號');
+  if(!S.serial) miss.push('流水編號'); if(!S.time) miss.push('犯罪時間');
+  let msg = `已匯入「${fname}」：犯嫌 ${S.suspects.length} 人、關係人 ${S.people.length} 人`;
+  if(miss.length) msg += `；未讀到：${miss.join('、')}（可在左側手動填寫）`;
+  setStatus(msg, miss.length||!S.people.length ? 'err':'ok');
+}
+
+async function readPdf(file){
+  if(!window.pdfjsLib) throw new Error('PDF 讀取元件載入失敗，請確認網路連線後重新整理頁面');
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const doc = await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+  const pages = [];
+  for(let i=1;i<=doc.numPages;i++){
+    const pg = await doc.getPage(i);
+    const tc = await pg.getTextContent();
+    pages.push(tc.items.filter(it=>it.str && it.str.trim()!=='').map(it=>({x:it.transform[4], y:it.transform[5], w:it.width, s:it.str})));
+  }
+  return pages;
+}
+async function importFile(file){
+  if(!file) return;
+  setStatus('讀取中…');
+  try{
+    const pages = await readPdf(file);
+    if(!pages.some(p=>p.length)) throw new Error('這個 PDF 讀不到文字（可能是掃描檔），無法自動匯入');
+    lastPages = pages;
+    const r = parseReport(pages);
+    loadResult(r, file.name);
+    $('#diag').style.display = (r.suspects.length && r.people.length) ? 'none' : '';
+  }catch(e){ setStatus('匯入失敗：'+(e.message||e),'err'); }
+}
+
+/* 畫面 */
+function renderChips(){
+  const map = {};
+  S.people.forEach(p=>{ (map[p.rel]=map[p.rel]||[]).push(p); });
+  $('#chips').innerHTML = Object.entries(map).map(([rel,arr])=>{
+    const n = arr.filter(p=>p.on).length;
+    const cls = n===arr.length ? 'on' : n? 'part':'';
+    return `<span class="chip ${cls}" data-rel="${esc(rel)}">${esc(rel)} ${n}/${arr.length}</span>`;
+  }).join('');
+}
+function renderList(){
+  $('#plist').innerHTML = S.people.map(p=>
+    `<label data-name="${esc(p.name)}" title="${esc(p.rel)}"><input type="checkbox" data-k="${p.k}" ${p.on?'checked':''}> ${esc(p.name)}${p.manual?' <span class="note">＊</span>':''}</label>`
+  ).join('') || '<span class="hint">尚無資料，請先匯入移送書。</span>';
+  const ex = $('#extra');
+  const miss = S.mentioned.filter(n=>!S.people.some(p=>p.name===n));
+  if(miss.length){
+    ex.style.display='';
+    ex.innerHTML = `犯罪事實文中提到、但名冊沒有的被害人（點名字加入）：<br>` + miss.map(n=>`<button data-add="${esc(n)}">＋${esc(n)}</button>`).join('');
+  } else ex.style.display='none';
+  $('#tot').textContent = S.people.length;
+}
+function renderVT(){
+  const list = picked();
+  $('#vt tbody').innerHTML = list.map((p,i)=>
+    `<tr><td class="n">${i+1}</td><td>${esc(p.name)}</td><td><input class="up" data-n="${p.k}" maxlength="10" placeholder="輸入身分證字號" value="${esc(ids[p.k]||'')}" autocomplete="off"></td><td><input data-m="${p.k}" placeholder="輸入表號" value="${esc(forms[p.k]||'')}" autocomplete="off"></td></tr>`
+  ).join('');
+  $('#vt').style.display = list.length ? '' : 'none';
+  $('#vEmpty').style.display = list.length ? 'none' : '';
+  $('#cnt').textContent = list.length;
+  $$('#vt input[data-n]').forEach(i=>i.classList.toggle('bad', !okId(i.value)));
+}
+function renderSus(){
+  $('#sus tbody').innerHTML = S.suspects.map((s,i)=>`<tr><td class="n">${i+1}</td><td>${esc(s.name)}</td><td>${esc(s.id)}</td></tr>`).join('');
+  $('#sus').style.display = S.suspects.length ? '' : 'none';
+  $('#susEmpty').style.display = S.suspects.length ? 'none' : '';
+}
+function renderAll(){ renderChips(); renderList(); renderVT(); renderSus(); refresh(); }
+
+/* 輸出 */
+const susText = () => S.suspects.map((s,i)=>`${i+1}. ${s.name}　${s.id}`.trimEnd()).join('\n');
+const pplText = () => picked().map((p,i)=>{
+  let s = `${i+1}. ${p.name}　${ids[p.k]||''}`;
+  if(forms[p.k]) s += `　表號：${forms[p.k]}`;
+  return s.trimEnd();
+}).join('\n');
+function build(){
+  const L = [];
+  if(on('unit') && S.unit)     L.push(`移送單位：${S.unit}`);
+  if(on('date') && S.date)     L.push(`發文日期：${S.date}`);
+  if(on('no') && S.no)         L.push(`發文字號：${S.no}`);
+  if(on('serial') && S.serial) L.push(`流水編號：${S.serial}`);
+  if(on('suspects') && S.suspects.length) L.push(`犯嫌清冊：\n${susText()}`);
+  if(on('people')){ const p = pplText(); if(p) L.push(`關係人：\n${p}`); }
+  if(on('time') && S.time)     L.push(`犯罪時間：${S.time}`);
+  $('#out').value = L.join('\n');
+}
+function buildSheet(){
+  const rows = [];
+  if(on('unit'))   rows.push(['移送單位', S.unit]);
+  if(on('date'))   rows.push(['發文日期', S.date]);
+  if(on('no'))     rows.push(['發文字號', S.no]);
+  if(on('serial')) rows.push(['流水編號', S.serial]);
+  if(on('time'))   rows.push(['犯罪時間', S.time]);
+  let h = `<h1>案件資料</h1>`;
+  if(rows.length) h += `<table>${rows.map(r=>`<tr><td class="k">${r[0]}</td><td>${esc(r[1])}</td></tr>`).join('')}</table>`;
+  if(on('suspects') && S.suspects.length){
+    h += `<h3>犯嫌清冊</h3><table><tr><th style="width:36px">#</th><th>姓名</th><th>身分證統一編號</th></tr>` +
+      S.suspects.map((s,i)=>`<tr><td>${i+1}</td><td>${esc(s.name)}</td><td>${esc(s.id)}</td></tr>`).join('') + `</table>`;
+  }
+  if(on('people') && picked().length){
+    h += `<h3>關係人</h3><table><tr><th style="width:36px">#</th><th>姓名</th><th>身分證字號</th><th style="width:22%">表號</th></tr>` +
+      picked().map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.name)}</td><td class="blank">${esc(ids[p.k]||'')}</td><td class="blank">${esc(forms[p.k]||'')}</td></tr>`).join('') + `</table>`;
+  }
+  $('#sheet').innerHTML = h;
+}
+function refresh(){ build(); buildSheet(); }
+
+function toast(t){ const e=$('#toast'); e.textContent=t; e.classList.add('on'); setTimeout(()=>e.classList.remove('on'),1400); }
+async function copy(text){
+  try{ await navigator.clipboard.writeText(text); }
+  catch(e){ const t=document.createElement('textarea'); t.value=text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+  toast('已複製');
+}
+function addPerson(name, rel){
+  name = name.trim(); if(!name) return;
+  const ex = S.people.find(p=>p.name===name);
+  if(ex){ ex.on = true; } else S.people.push({k:++uid, name, rel:rel||'手動新增', on:true, manual:true});
+  renderAll();
+}
+
+/* 事件 */
+$('#diag').onclick = ()=>{
+  if(!lastPages) return;
+  const d = lastPages.slice(0,2).map((a,i)=>({page:i+1, items:a.map(it=>[Math.round(it.x),Math.round(it.y),Math.round(it.w||0),it.s])}));
+  copy(JSON.stringify(d));
+};
+$('#pick').onclick = ()=>$('#file').click();
+$('#drop').onclick = ()=>$('#file').click();
+$('#file').onchange = e=>{ importFile(e.target.files[0]); e.target.value=''; };
+['dragenter','dragover'].forEach(ev=>$('#drop').addEventListener(ev,e=>{e.preventDefault();$('#drop').classList.add('over');}));
+['dragleave','drop'].forEach(ev=>$('#drop').addEventListener(ev,e=>{e.preventDefault();$('#drop').classList.remove('over');}));
+$('#drop').addEventListener('drop',e=>importFile(e.dataTransfer.files[0]));
+window.addEventListener('dragover',e=>e.preventDefault());
+window.addEventListener('drop',e=>{ if(!e.target.closest('#drop')){ e.preventDefault(); importFile(e.dataTransfer.files[0]); } });
+
+[['unit','#f_unit'],['date','#f_date'],['no','#f_no'],['serial','#f_serial'],['time','#f_time']].forEach(([k,id])=>{
+  $(id).addEventListener('input',e=>{ S[k]=e.target.value; refresh(); });
+});
+
+document.addEventListener('change', e=>{
+  const t = e.target;
+  if(t.matches('#plist input')){
+    const p = S.people.find(x=>x.k==t.dataset.k); if(p) p.on = t.checked;
+    renderChips(); renderVT(); refresh();
+  } else if(t.matches('input[data-f]')) refresh();
+});
+document.addEventListener('input', e=>{
+  const t = e.target;
+  if(t.matches('#vt input[data-n]')){
+    t.value = t.value.toUpperCase().replace(/\s/g,'');
+    ids[t.dataset.n] = t.value;
+    t.classList.toggle('bad', !okId(t.value));
+    refresh();
+  } else if(t.matches('#vt input[data-m]')){
+    forms[t.dataset.m] = t.value; refresh();
+  }
+});
+$('#chips').addEventListener('click',e=>{
+  const c = e.target.closest('.chip'); if(!c) return;
+  const rel = c.dataset.rel, arr = S.people.filter(p=>p.rel===rel);
+  const all = arr.every(p=>p.on);
+  arr.forEach(p=>p.on = !all);
+  renderChips(); renderList(); renderVT(); refresh();
+});
+$('#extra').addEventListener('click',e=>{ const b=e.target.closest('[data-add]'); if(b) addPerson(b.dataset.add,'文中提到'); });
+$('#addBtn').onclick = ()=>{ addPerson($('#addName').value); $('#addName').value=''; };
+$('#addName').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); $('#addBtn').click(); } });
+
+const vis = () => S.people.filter(p=>{ const l=document.querySelector(`#plist input[data-k="${p.k}"]`); return l && !l.closest('label').hidden; });
+$('#all').onclick  = ()=>{ vis().forEach(p=>p.on=true); renderAll(); };
+$('#none').onclick = ()=>{ S.people.forEach(p=>p.on=false); renderAll(); };
+$('#inv').onclick  = ()=>{ vis().forEach(p=>p.on=!p.on); renderAll(); };
+$('#q').oninput = e=>{
+  const k = e.target.value.trim();
+  $$('#plist label').forEach(l=>l.hidden = !!k && !(l.dataset.name||'').includes(k));
+};
+$('#copyAll').onclick = ()=>copy($('#out').value);
+$('#copySus').onclick = ()=>copy(S.suspects.map(s=>`${s.name}\t${s.id}`).join('\n'));
+$('#copyPpl').onclick = ()=>copy(picked().map(p=>`${p.name}\t${ids[p.k]||''}\t${forms[p.k]||''}`).join('\n'));
+$('#print').onclick = ()=>{ buildSheet(); window.print(); };
+window.addEventListener('beforeprint', buildSheet);
+
+renderAll();
+</script>
+<script>
+(function () {
+  function cur() { return document.documentElement.dataset.theme === "dark" ? "dark" : "light"; }
+  function sync() { var t = cur(); document.querySelectorAll("a[data-nav]").forEach(function (a) { a.href = a.getAttribute("data-nav") + "?theme=" + t; }); }
+  var b = document.getElementById("themeBtn");
+  if (b) b.addEventListener("click", function () {
+    var n = cur() === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = n;
+    try { localStorage.setItem("pdf-tools-theme", n); } catch (e) {}
+    sync();
+  });
+  sync();
+})();
+</script>
+</body>
+</html>
