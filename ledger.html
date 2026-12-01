@@ -693,13 +693,17 @@
   function renderStat() {
     const cap = E.find((e) => e.type === "cap"); let h = '<div class="pane stat"><b>各承辦人未結件數預覽</b><p class="hint">依目前編輯的內容即時計算；Excel 裡的統計表會在你開啟匯出檔時自動更新。</p>';
     if (!cap) { $("#panes").innerHTML = h + "<p>沒有破獲清冊可統計。</p></div>"; return; }
-    const wc = cap.cols.find((c) => c.name === "承辦人"), od = cap.cols.find((c) => c.name === "逾期提醒");
-    const cnt = {}, over = {};
-    cap.recs.forEach((r) => { const w = (r[wc.L] || "").trim(); if (!w) return; cnt[w] = (cnt[w] || 0) + 1; if (od && String(r[od.L] || "").trim()) over[w] = (over[w] || 0) + 1; });
+    const wc = cap.cols.find((c) => c.name === "承辦人"), od = cap.cols.find((c) => c.name === "逾期提醒"), cc = cap.cols.find((c) => c.name === "案類");
+    const cnt = {}, over = {}, kind = {};   /* kind[承辦人] = {竊盜, 詐欺, 其他} */
+    cap.recs.forEach((r) => {
+      const w = (r[wc.L] || "").trim(); if (!w) return; cnt[w] = (cnt[w] || 0) + 1; if (od && String(r[od.L] || "").trim()) over[w] = (over[w] || 0) + 1;
+      if (cc) { const c = String(r[cc.L] || ""), k = c.includes("詐欺") ? "詐欺" : c.includes("竊盜") ? "竊盜" : "其他"; (kind[w] = kind[w] || {})[k] = (kind[w][k] || 0) + 1; }
+    });
     const names = roster.slice(); Object.keys(cnt).forEach((n) => { if (!names.includes(n)) names.push(n); });
-    h += "<table><thead><tr><th>小隊</th><th>承辦人</th><th>件數</th>" + (od ? "<th>逾期</th>" : "") + "</tr></thead><tbody>" +
-      names.map((n) => "<tr><td>" + esc(rosterTeam[n] || "") + "</td><td>" + esc(n) + "</td><td>" + (cnt[n] || 0) + "</td>" + (od ? "<td>" + (over[n] || 0) + "</td>" : "") + "</tr>").join("") +
-      "<tr><td></td><td><b>合計</b></td><td><b>" + Object.values(cnt).reduce((a, b) => a + b, 0) + "</b></td>" + (od ? "<td><b>" + Object.values(over).reduce((a, b) => a + b, 0) + "</b></td>" : "") + "</tr></tbody></table></div>";
+    const K = ["竊盜", "詐欺", "其他"], kn = (n, k) => (kind[n] && kind[n][k]) || 0, sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+    h += "<table><thead><tr><th>小隊</th><th>承辦人</th><th>件數</th>" + (cc ? K.map((k) => "<th>" + k + "</th>").join("") : "") + (od ? "<th>逾期</th>" : "") + "</tr></thead><tbody>" +
+      names.map((n) => "<tr><td>" + esc(rosterTeam[n] || "") + "</td><td>" + esc(n) + "</td><td>" + (cnt[n] || 0) + "</td>" + (cc ? K.map((k) => "<td>" + kn(n, k) + "</td>").join("") : "") + (od ? "<td>" + (over[n] || 0) + "</td>" : "") + "</tr>").join("") +
+      "<tr><td></td><td><b>合計</b></td><td><b>" + sum(cnt) + "</b></td>" + (cc ? K.map((k) => "<td><b>" + names.reduce((a, n) => a + kn(n, k), 0) + "</b></td>").join("") : "") + (od ? "<td><b>" + sum(over) + "</b></td>" : "") + "</tr></tbody></table>" + (cc ? '<p class="hint">竊盜、詐欺依「案類」欄的文字判斷（含「詐欺」算詐欺，含「竊盜」算竊盜），其他案類歸在「其他」。</p>' : "") + "</div>";
     $("#panes").innerHTML = h;
   }
 
