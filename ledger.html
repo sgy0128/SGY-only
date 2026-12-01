@@ -703,56 +703,62 @@
     $("#panes").innerHTML = h;
   }
 
-  /* ================= 從陳報單登記帶入（破獲、移轉分開） ================= */
+  /* ================= 從陳報單登記帶入（破獲＋移轉一次加入） ================= */
   function checkHandoff() {
     const bar = $("#hoBar"); let o = null;
     try { o = JSON.parse(lsGet(K_HO) || "null"); } catch (e) {}
     if (!o || !Array.isArray(o.rows) || !o.rows.length || !book) { bar.hidden = true; return; }
     const cap = o.rows.filter((r) => r.type === "cap"), xf = o.rows.filter((r) => r.type === "xfer");
     bar.hidden = false;
-    bar.innerHTML = "<span><b>陳報單登記頁傳來資料</b>（" + new Date(o.at).toLocaleString("zh-TW") + "）：</span>" +
-      (cap.length ? '<button type="button" id="hoCap">加入破獲 ' + cap.length + " 筆…</button>" : "") +
-      (xf.length ? '<button type="button" id="hoXfer">加入移轉 ' + xf.length + " 筆…</button>" : "") +
+    bar.innerHTML = "<span><b>陳報單登記頁傳來資料</b>（" + new Date(o.at).toLocaleString("zh-TW") + "）：破獲 " + cap.length + " 筆、移轉 " + xf.length + " 筆　</span>" +
+      '<button type="button" id="hoAll" class="primary">加入全部 ' + (cap.length + xf.length) + " 筆…</button>" +
       '<button type="button" id="hoDrop">不加入，清除</button>';
-    const go = (type, rows) => doImport(type, rows);
-    if (cap.length) $("#hoCap").onclick = () => go("cap", cap);
-    if (xf.length) $("#hoXfer").onclick = () => go("xfer", xf);
+    $("#hoAll").onclick = () => doImport(cap, xf);
     $("#hoDrop").onclick = () => { lsDel(K_HO); bar.hidden = true; };
   }
-  function doImport(type, rows) {
-    const e = E.find((x) => x.type === type);
-    if (!e) { show("找不到對應的" + (type === "xfer" ? "移轉" : "破獲") + "清冊工作表。", "err"); return; }
-    const col = (n) => e.cols.find((c) => c.name === n && c.kind !== "formula");
-    const cWho = col("承辦人"), cCat = col("案類"), cDoc = col("文號"), cDate = col("陳報日期"), cCode = col("E化案號"), cJur = col("管轄"), cTeam = col("小隊");
+  function doImport(cap, xf) {
+    const groups = [["cap", cap], ["xfer", xf]].filter((g) => g[1].length);
+    for (const g of groups) if (!E.find((x) => x.type === g[0])) { show("找不到對應的" + (g[0] === "xfer" ? "移轉" : "破獲") + "清冊工作表。", "err"); return; }
     const existDoc = new Set(), existCode = new Set();
     E.forEach((x) => { const d = x.cols.find((c) => c.name === "文號"), k = x.cols.find((c) => c.name === "E化案號"); x.recs.forEach((r) => { if (d && r[d.L]) existDoc.add(String(r[d.L]).trim()); if (k && r[k.L]) existCode.add(String(r[k.L]).trim().toUpperCase()); }); });
-    const add = [], skip = [], seenDoc = new Set(), seenCode = new Set();
-    rows.forEach((r) => {
-      const dk = r.docNo ? String(r.docNo).trim() : "", ck = r.code ? String(r.code).trim().toUpperCase() : "";
-      const dup = (dk && (existDoc.has(dk) || seenDoc.has(dk))) || (ck && ((cCode && existCode.has(ck)) || seenCode.has(ck)));   /* 登記表裡已有，或這一批裡自己重複 */
-      if (!dup) { if (dk) seenDoc.add(dk); if (ck) seenCode.add(ck); }
-      (dup ? skip : add).push(r);
+    const seenDoc = new Set(), seenCode = new Set(), plans = [];
+    groups.forEach(([type, rows]) => {
+      const e = E.find((x) => x.type === type), cCode = e.cols.find((c) => c.name === "E化案號" && c.kind !== "formula");
+      const add = [], skip = [];
+      rows.forEach((r) => {
+        const dk = r.docNo ? String(r.docNo).trim() : "", ck = r.code ? String(r.code).trim().toUpperCase() : "";
+        const dup = (dk && (existDoc.has(dk) || seenDoc.has(dk))) || (ck && ((cCode && existCode.has(ck)) || seenCode.has(ck)));   /* 登記表裡已有，或這一批裡自己重複 */
+        if (!dup) { if (dk) seenDoc.add(dk); if (ck) seenCode.add(ck); }
+        (dup ? skip : add).push(r);
+      });
+      plans.push({ type, e, add, skip, total: rows.length });
     });
-    const lines = add.map((r) => "　" + (r.who || "（承辦人空白）") + "　" + (r.cat || "") + "　" + (r.docNo || "") + "　" + (r.date || "") + (type === "xfer" ? "　→ " + (r.dest || "（管轄空白）") : ""));
-    const txt = "要加入「" + e.name + "」共 " + add.length + " 筆：\n" + lines.slice(0, 15).join("\n") + (lines.length > 15 ? "\n　…" : "") + (skip.length ? "\n\n已略過 " + skip.length + " 筆（文號或案號已經在登記表裡，或這一批內重複）。" : "");
-    if (!add.length) { show("這 " + rows.length + " 筆的文號或案號都已經在登記表裡（或重複），沒有新增。", "warn"); markDone(type); return; }
-    if (!confirm(txt + "\n\n確定加入嗎？（可按「復原上一步」還原）")) return;
-    pushUndo(snap()); cur = E.indexOf(e); editIdx = -1;
-    add.forEach((r) => {
-      const rec = blankRec(e), i = e.recs.length;
-      if (cWho) rec[cWho.L] = r.who || ""; if (cCat) rec[cCat.L] = r.cat || ""; if (cDoc) rec[cDoc.L] = r.docNo || "";
-      if (cDate) { const d = parseDateStr(r.date || ""); rec[cDate.L] = d.ok && !d.empty ? d.str : r.date || ""; }
-      if (cCode) rec[cCode.L] = r.code || ""; if (cJur) rec[cJur.L] = r.dest || "";
-      if (cTeam && cWho && rosterTeam[rec[cWho.L]]) rec[cTeam.L] = rosterTeam[rec[cWho.L]];
-      e.recs.push(rec); newMark.add(e.name + "|" + i);
+    const nAdd = plans.reduce((n, q) => n + q.add.length, 0), nSkip = plans.reduce((n, q) => n + q.skip.length, 0);
+    if (!nAdd) { show("這 " + plans.reduce((n, q) => n + q.total, 0) + " 筆的文號或案號都已經在登記表裡（或重複），沒有新增。", "warn"); markDone(); return; }
+    const txt = plans.filter((q) => q.add.length).map((q) => {
+      const lines = q.add.map((r) => "　" + (r.who || "（承辦人空白）") + "　" + (r.cat || "") + "　" + (r.docNo || "") + "　" + (r.date || "") + (q.type === "xfer" ? "　→ " + (r.dest || "（管轄空白）") : ""));
+      return "「" + q.e.name + "」加入 " + q.add.length + " 筆：\n" + lines.slice(0, 12).join("\n") + (lines.length > 12 ? "\n　…" : "");
+    }).join("\n\n") + (nSkip ? "\n\n已略過 " + nSkip + " 筆（文號或案號已經在登記表裡，或這一批內重複）。" : "");
+    if (!confirm(txt + "\n\n確定一起加入嗎？（可按「復原上一步」還原）")) return;
+    pushUndo(snap()); editIdx = -1;
+    plans.forEach((q) => {
+      if (!q.add.length) return;
+      const e = q.e, col = (n) => e.cols.find((c) => c.name === n && c.kind !== "formula");
+      const cWho = col("承辦人"), cCat = col("案類"), cDoc = col("文號"), cDate = col("陳報日期"), cCode = col("E化案號"), cJur = col("管轄"), cTeam = col("小隊");
+      q.add.forEach((r) => {
+        const rec = blankRec(e), i = e.recs.length;
+        if (cWho) rec[cWho.L] = r.who || ""; if (cCat) rec[cCat.L] = r.cat || ""; if (cDoc) rec[cDoc.L] = r.docNo || "";
+        if (cDate) { const d = parseDateStr(r.date || ""); rec[cDate.L] = d.ok && !d.empty ? d.str : r.date || ""; }
+        if (cCode) rec[cCode.L] = r.code || ""; if (cJur) rec[cJur.L] = r.dest || "";
+        if (cTeam && cWho && rosterTeam[rec[cWho.L]]) rec[cTeam.L] = rosterTeam[rec[cWho.L]];
+        e.recs.push(rec); newMark.add(e.name + "|" + i);
+      });
     });
-    renderAll(); saveDraft(); markDone(type);
-    show("已加入 " + add.length + " 筆到「" + e.name + "」（黃底的列是剛加入的），請檢查後再匯出。" + (skip.length ? "另有 " + skip.length + " 筆因重複而略過。" : ""));
+    cur = E.indexOf(plans.find((q) => q.add.length).e);
+    renderAll(); saveDraft(); markDone();
+    show("已加入 " + plans.filter((q) => q.add.length).map((q) => "「" + q.e.name + "」" + q.add.length + " 筆").join("、") + "（黃底的列是剛加入的），請檢查後再匯出。" + (nSkip ? "另有 " + nSkip + " 筆因重複而略過。" : ""));
   }
-  function markDone(type) {
-    try { const o = JSON.parse(lsGet(K_HO) || "null"); if (!o) return; o.rows = o.rows.filter((r) => r.type !== type); if (o.rows.length) lsSet(K_HO, JSON.stringify(o)); else lsDel(K_HO); } catch (e) {}
-    checkHandoff();
-  }
+  function markDone() { lsDel(K_HO); checkHandoff(); }
 
   /* ================= 匯出 ================= */
   const x = (s) => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

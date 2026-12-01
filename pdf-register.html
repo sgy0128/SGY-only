@@ -334,7 +334,7 @@
       <div class="radios">
         <label><input type="radio" name="type" value="occ">發生卷（陳報單）</label>
         <label><input type="radio" name="type" value="cap">破獲卷（呈報單，有嫌疑人）</label>
-        <label><input type="radio" name="type" value="xfer">移轉（承辦人欄填轉往的分局）</label>
+        <label><input type="radio" name="type" value="xfer">移轉（上面填承辦人，下面填轉往的分局）</label>
       </div>
 
       <div class="field" id="fCode">
@@ -370,11 +370,11 @@
 
       <div class="grp">
         <div class="field">
-          <label class="chk"><input type="checkbox" id="sticky">有便條紙或移轉他轄</label>
+          <label class="chk" id="stickyLb"><input type="checkbox" id="sticky">有便條紙（實際承辦人和上面不同）</label>
         </div>
         <div id="stickyBox" hidden>
           <img class="crop" id="stickyImg" alt="" hidden style="max-height:140px">
-          <div class="field"><div class="lb"><span>實際承辦人（便條紙上的名字）</span></div>
+          <div class="field"><div class="lb"><span id="realLb">實際承辦人（便條紙上的名字）</span></div>
             <input id="realWho" type="text" spellcheck="false" autocomplete="off" placeholder="輸入名字裡的一個字">
             <div class="chips" id="realChips"></div>
           </div>
@@ -1017,9 +1017,9 @@
       const f = fixLoad(); let n = 0;
       const add = (raw, name) => { raw = fixNorm(raw); if (!raw || !roster.includes(name) || f[raw] === name) return; delete f[raw]; f[raw] = name; n++; };
       pages.forEach((r) => {
-        if (r.skip || r.type === "xfer") return;
+        if (r.skip) return;
         if (r.touched.who && r.aiWhoRaw && r.who !== r.aiWho) add(r.aiWhoRaw, r.who);
-        if (r.sticky && r.touched.realWho && r.aiSRaw && r.realWho !== r.aiSWho) add(r.aiSRaw, r.realWho);
+        if (r.type !== "xfer" && r.sticky && r.touched.realWho && r.aiSRaw && r.realWho !== r.aiSWho) add(r.aiSRaw, r.realWho);
       });
       const ks = Object.keys(f); ks.slice(0, Math.max(0, ks.length - 200)).forEach((k) => delete f[k]);
       if (n) lsSet(KEY_FIX, JSON.stringify(f));
@@ -1200,11 +1200,11 @@
       list.map((x, i) => "圖" + (i + 1) + "＝" + x.label).join("\n") +
       (hint ? "\n\n【使用者提示】使用者已親自看過「右下邊緣」那張圖上手寫承辦人的地方，確認寫的字是「" + hint + "」。請以此為準：who_raw 就填「" + hint + "」，並從名單中選出名字含有這些字、最符合的人；若名單裡有多位都符合，who 回空字串，改在 who_candidates 列出可能的人。其他欄位照常自己判斷。" : "") +
       "\n\n請讀出下列欄位，只回傳一個 JSON 物件，不要任何其他文字。看不清楚或沒有的欄位回空字串，不要猜、不要編造。\n{\n" +
-      ' "type": "occ、cap、xfer 其中之一，看不出來回空字串。occ＝標題為「陳報單」（發生案件）；cap＝標題為「刑案呈報單」（破獲案件，有嫌疑人）；xfer＝右下邊緣手寫處寫的不是人名，而是轉往的分局名稱（請從文末的「分局名單」選）",\n' +
+      ' "type": "occ、cap、xfer 其中之一，看不出來回空字串。occ＝標題為「陳報單」（發生案件）；cap＝標題為「刑案呈報單」（破獲案件，有嫌疑人）；xfer＝這份要移轉給其他分局（便條紙寫「移轉○○分局」，或單子上寫明轉往某分局；請從文末的「分局名單」選）",\n' +
       ' "station_name": "標題或「查獲地點」裡的「○○派出所／分隊」，只回兩個字，例如 土城、廣福、清水、金城、頂埔、交通",\n' +
       ' "code": "E化案號，共 15 碼英數字，位於頁面上緣。格式：Z + 民國年3碼 + 月份2碼 + 9 + AD1 + 派出所代號2碼（O1、P1、Q1、M1、R1 或 91）+ 末3碼（全是數字）。請逐字照抄，字母 O 與數字 0、字母 I 與數字 1 請依這個格式判斷",\n' +
       ' "code_box": "那 15 碼 E化案號本身在「頁面上緣右側」那張圖裡的位置，格式 [ymin, xmin, ymax, xmax]，座標是 0 到 1000 的整數；請緊貼這串英數字，不要包含「案號」標籤、標題或其他欄位的字；看不到回空陣列",\n' +
-      ' "who": "「右下邊緣」那張圖上手寫的承辦人（可能只寫姓名中的一兩個字，或是簽名）。請從這份名單選出最像的一位，回名單上的全名，無法確定就回空字串。名單：' + roster.join("、") + '。若是 xfer，填轉往的分局名稱",\n' +
+      ' "who": "「右下邊緣」那張圖上手寫的承辦人（可能只寫姓名中的一兩個字，或是簽名）。請從這份名單選出最像的一位，回名單上的全名，無法確定就回空字串。名單：' + roster.join("、") + '。即使是 xfer，這欄也是填手寫的承辦人姓名；若那裡寫的是分局名稱而不是人名，就回空字串",\n' +
       ' "who_box": "手寫承辦人姓名（或簽名）在「右下邊緣」那張圖裡的位置，格式 [ymin, xmin, ymax, xmax]，座標 0 到 1000 的整數；只框住手寫的字本身，不要包含其他印刷文字、條碼或空白；看不到回空陣列",\n' +
       ' "who_raw": "你在那張圖上實際看到的字，照抄",\n' +
       ' "who_candidates": ["無法確定時，列出最多 3 位名單中可能的人；否則回空陣列"],\n' +
@@ -1231,8 +1231,8 @@
   /* 二次放大重讀：第一次讀不出承辦人（或有好幾位候選）時，只把手寫處放大再問一次。
      兩次讀法一致才採用；兩次不同就不填，只列出候選，讓你自己核對。出任何錯都不影響第一次讀到的結果。 */
   async function aiZoomWho(rec, j, strip, wb) {
-    if (!AI.zoom || !aiReady() || rec.whoHint || rec.touched.who || rec.type === "xfer") return;
-    if (aiS(j.sticky_transfer) || aiS(j.type) === "xfer" || destFind(aiS(j.who) + aiS(j.who_raw))) return;   /* 寫的是轉往的分局，不是人名 */
+    if (!AI.zoom || !aiReady() || rec.whoHint || rec.touched.who) return;
+    if (destFind(aiS(j.who) + aiS(j.who_raw))) return;   /* 寫的是轉往的分局，不是人名 */
     const p1 = rosterPick(j.who, j.who_raw, j.who_candidates);
     if (p1.name) return;   /* 第一次就確定了，不用再讀 */
     let x0 = wb[1] / 1000 - 0.04, x1 = wb[3] / 1000 + 0.04, y0 = wb[0] / 1000 - 0.03, y1 = wb[2] / 1000 + 0.03;
@@ -1361,23 +1361,27 @@
         if (fromAi) { fill.code = true; done.push("案號"); }
       }
     }
-    /* 承辦人 */
-    if (rec.type === "xfer") {
-      if (!T.who) {
-        const d = sTrD || destFind(wAll);
-        if (d) { rec.who = d; fill.who = true; done.push("轉往分局"); }
-        else if (wRaw) rec.aiMiss = "AI 讀到「" + wRaw + "」，不是已知的分局，請自己輸入。";
-      }
-    } else if (!T.who) {
+    /* 承辦人（右邊緣手寫的字；移轉也一樣填人名） */
+    const edgeDest = rec.type === "xfer" ? destFind(wAll) : "";
+    if (!T.who) {
       const p = rosterPick(j.who, wRaw, j.who_candidates);
       if (p.name) { rec.who = p.name; fill.who = true; done.push(p.learned ? "承辦人（套用你之前的更正）" : "承辦人"); }
-      else rec.aiMiss = p.maybe.length ? "AI 認為可能是：" + p.maybe.join("、") + "（請對照圖片）" : wRaw ? "AI 讀到「" + wRaw + "」，但名單裡找不到。" : "";
+      else if (!edgeDest) rec.aiMiss = p.maybe.length ? "AI 認為可能是：" + p.maybe.join("、") + "（請對照圖片）" : wRaw ? "AI 讀到「" + wRaw + "」，但名單裡找不到。" : "";
+    }
+    /* 移轉：轉往的分局填在下面那欄 */
+    if (rec.type === "xfer") {
+      rec.sticky = true;
+      if (!T.realWho) {
+        const d = sTrD || edgeDest;
+        if (d) { rec.realWho = d; fill.realWho = true; done.push("轉往分局"); }
+        else rec.aiMissS = "AI 沒讀到轉往的分局，請自己輸入。";
+      }
     }
     /* 便條紙與實際承辦人 */
     const sWho = aiS(j.sticky_who), sRaw = aiS(j.sticky_who_raw);
     rec.aiSRaw = sRaw; rec.aiSWho = sWho;
     if (!T.sticky && (j.has_sticky === true || j.has_sticky === "true" || sWho) && !rec.sticky) rec.sticky = true;
-    if (rec.sticky && !T.realWho && (sWho || sRaw)) {
+    if (rec.type !== "xfer" && rec.sticky && !T.realWho && (sWho || sRaw)) {
       const p = rosterPick(sWho, sRaw, j.sticky_candidates);
       if (p.name) { rec.realWho = p.name; fill.realWho = true; done.push(p.learned ? "實際承辦人（套用你之前的更正）" : "實際承辦人"); }
       else rec.aiMissS = p.maybe.length ? "便條紙：AI 認為可能是 " + p.maybe.join("、") + "（請對照圖片）" : "便條紙：AI 讀到「" + sRaw + "」，但名單裡找不到。";
@@ -1577,12 +1581,15 @@
   }
   function refreshWho() {
     const r = pages[cur]; if (!r) return;
-    chips($("#whoChips"), F.who.value, "who"); chips($("#realChips"), F.realWho.value, "realWho");
-    F.who.setAttribute("list", r.type === "xfer" ? "destList" : "");
-    const ok = !r.who || roster.includes(r.who) || r.type === "xfer";
+    const xf = r.type === "xfer";
+    chips($("#whoChips"), F.who.value, "who"); if (xf) $("#realChips").innerHTML = ""; else chips($("#realChips"), F.realWho.value, "realWho");
+    F.who.setAttribute("list", ""); F.realWho.setAttribute("list", xf ? "destList" : "");
+    $("#realLb").textContent = xf ? "移轉分局（轉往的分局名稱，例如 中和）" : "實際承辦人（便條紙上的名字）"; $("#stickyLb").hidden = xf;
+    F.realWho.placeholder = xf ? "輸入轉往的分局，例如 中和" : "輸入名字裡的一個字";
+    const ok = !r.who || roster.includes(r.who);
     const aiW = !!(r.aiFilled && r.aiFilled.who && !r.touched.who);
     $("#fWho").classList.toggle("bad", !!r.who && !ok); $("#fWho").classList.toggle("uncertain", aiW || (!r.who && !!r.aiMiss));
-    let wn = r.type === "xfer" ? "移轉：這欄直接填轉往的分局名稱（例如 中和），不用對名單。" : !roster.length ? "還沒載入名單，只能手動輸入全名。" : r.who ? (ok ? "" : "這個名字不在名單裡。") : "";
+    let wn = !roster.length ? "還沒載入名單，只能手動輸入全名。" : r.who ? (ok ? "" : "這個名字不在名單裡。") : "";
     if (!wn && aiW) wn = "AI 讀取，請對照上方圖片核對。";
     if (!wn && !r.who && r.aiMiss) wn = r.aiMiss;
     $("#whoNote").textContent = wn;
@@ -1607,9 +1614,9 @@
     { const h = $("#stripHint"), sw = r.stripFull && r.strip !== r.stripFull; h.hidden = !sw; h.textContent = r.showFull ? "目前是完整右下角，點圖片縮回手寫處。" : "已放大到手寫處；點圖片可看完整右下角。"; } $("#whoHint").value = r.whoHint || "";
     F.date.value = r.date; setImg($("#dateImg"), r.dateImg);
     $("#fDate").classList.toggle("uncertain", !!r.dateFlag); $("#dateNote").textContent = r.dateFlag || (r.nameDate && r.date === r.nameDate ? "取自檔名" : "");
-    $("#sticky").checked = r.sticky; $("#stickyBox").hidden = !r.sticky; setImg($("#stickyImg"), r.sticky ? r.stickyImg : "");
+    $("#sticky").checked = r.sticky; $("#stickyBox").hidden = !(r.sticky || r.type === "xfer"); setImg($("#stickyImg"), r.sticky ? r.stickyImg : "");
     F.caseNo.value = r.caseNo; F.occNo.value = r.occNo; F.realWho.value = r.realWho;
-    $("#realHint").textContent = r.sticky ? (r.aiMissS || "") : "沒有便條紙或移轉他轄：實際承辦人會填成上面的承辦人。";
+    $("#realHint").textContent = r.type === "xfer" ? (r.aiMissS || "移轉：上面填右邊緣手寫的承辦人，這裡填轉往的分局。") : r.sticky ? (r.aiMissS || "") : "沒有便條紙或移轉他轄：實際承辦人會填成上面的承辦人。";
     $("#capBox").hidden = r.type !== "cap" && r.type !== "xfer"; F.cat.value = r.cat; $("#fCat").classList.toggle("uncertain", !!r.catFlag); $("#catNote").textContent = r.catFlag || ""; F.docNo.value = r.docNo; setImg($("#docImg"), r.numImg);
     $("#fDoc").classList.toggle("uncertain", !!r.docFlag); $("#docNote").textContent = r.docFlag || "";
     $("#skip").checked = r.skip;
@@ -1660,13 +1667,14 @@
   $("#catOcr").addEventListener("click", () => { const r = pages[cur]; if (r) { r.touched.cat = false; runCat(r); } });
   bind("docNo", (r) => { r.docNo = F.docNo.value.replace(/\D/g, ""); r.docFlag = ""; $("#fDoc").classList.remove("uncertain"); $("#docNote").textContent = ""; });
   F.date.addEventListener("blur", () => { const r = pages[cur]; if (!r) return; const d = normDate(F.date.value); if (d) { r.date = d; F.date.value = d; renderTable(); } });
-  document.querySelectorAll("input[name=type]").forEach((x) => x.addEventListener("change", () => { const r = pages[cur]; if (!r) return; r.type = x.value; r.touched.type = true; if (r.type === "xfer") { if (roster.includes(r.who)) r.who = ""; } else if (!roster.includes(r.who)) r.who = ""; F.who.setAttribute("list", r.type === "xfer" ? "destList" : ""); renderForm(); if ((r.type === "cap" || r.type === "xfer") && !r.cat && !r.touched.cat && r.status === "ok") runCat(r); }));
+  document.querySelectorAll("input[name=type]").forEach((x) => x.addEventListener("change", () => { const r = pages[cur]; if (!r) return; const was = r.type; r.type = x.value; r.touched.type = true; if (r.type === "xfer") { r.sticky = true; if (roster.includes(r.realWho)) r.realWho = ""; } else if (was === "xfer" && !roster.includes(r.realWho)) { r.realWho = ""; r.sticky = false; } renderForm(); if ((r.type === "cap" || r.type === "xfer") && !r.cat && !r.touched.cat && r.status === "ok") runCat(r); }));
   $("#sticky").addEventListener("change", () => { const r = pages[cur]; r.sticky = $("#sticky").checked; r.touched.sticky = true; renderForm(); });
   $("#skip").addEventListener("change", () => { pages[cur].skip = $("#skip").checked; renderTable(); });
   function whoEnter(key, next) {
     F[key].addEventListener("keydown", (e) => {
       if (e.key !== "Enter") return; e.preventDefault(); const r = pages[cur], c = cands(F[key].value);
-      if (key === "who" && r.type === "xfer") { if (r.who.trim()) { markOk(r); go(cur + 1); renderTable(); } return; }
+      if (key === "realWho" && r.type === "xfer") { if (r.realWho.trim()) { markOk(r); go(cur + 1); renderTable(); } return; }
+      if (key === "who" && r.type === "xfer" && roster.includes(r.who)) { F.realWho.focus(); return; }
       if (roster.includes(r[key])) { if (next) { markOk(r); go(cur + 1); renderTable(); } return; }
       if (c.length === 1) { r[key] = c[0]; r.touched[key] = true; F[key].value = c[0]; refreshWho(); renderTable(); }
       else if (!c.length && F[key].value.trim()) { $("#whoNote").textContent = key === "who" ? "名單裡找不到含有這個字的人。" : ""; }
@@ -1676,7 +1684,7 @@
 
   /* ================= 表格與匯出 ================= */
   function derive(r) {
-    const cap = r.type === "cap" || r.type === "xfer", real = r.sticky && r.realWho ? r.realWho : r.who;
+    const cap = r.type === "cap" || r.type === "xfer", real = r.type === "xfer" ? r.realWho : r.sticky && r.realWho ? r.realWho : r.who;
     return [r.who, r.code, r.occNo, r.caseNo, real, cap ? r.cat : "", cap ? r.docNo : "", r.date];
   }
   function renderTable() {
@@ -2072,7 +2080,7 @@
     /* ---- 傳送破獲／移轉案件到登記頁（兩種分開傳） ---- */
     function handoffAll() {
       const mk = (type) => pages.filter((r) => !r.skip && r.type === type).map((r) => type === "xfer"
-        ? { type, code: r.code, who: r.realWho || "", dest: r.who, cat: r.cat, docNo: r.docNo, date: r.date }
+        ? { type, code: r.code, who: r.who || "", dest: r.realWho || "", cat: r.cat, docNo: r.docNo, date: r.date }
         : { type, code: r.code, who: r.sticky && r.realWho ? r.realWho : r.who, dest: "", cat: r.cat, docNo: r.docNo, date: r.date });
       const cap = mk("cap"), xf = mk("xfer"), rows = cap.concat(xf);
       if (!rows.length) { show("目前沒有「破獲」或「移轉」的案件可以傳送。", "warn"); return; }
@@ -2182,7 +2190,7 @@
       const m = new Map();
       pages.forEach((r, i) => {
         if (r.skip || !r.code) return; const k = norm(r.code); if (!m.has(k)) m.set(k, []);
-        m.get(k).push(r.type === "xfer" ? { act: r.realWho || "", who: r.realWho || "（未填）", extra: "管轄：" + (r.who || "？"), src: "本頁第 " + (i + 1) + " 頁", kind: "xfer" } : { act: r.sticky && r.realWho ? r.realWho : r.who || "", who: r.who || "（未填）", extra: r.sticky && r.realWho ? "實際：" + r.realWho : "", src: "本頁第 " + (i + 1) + " 頁" });
+        m.get(k).push(r.type === "xfer" ? { act: r.who || "", who: r.who || "（未填）", extra: "管轄：" + (r.realWho || "？"), src: "本頁第 " + (i + 1) + " 頁", kind: "xfer" } : { act: r.sticky && r.realWho ? r.realWho : r.who || "", who: r.who || "（未填）", extra: r.sticky && r.realWho ? "實際：" + r.realWho : "", src: "本頁第 " + (i + 1) + " 頁" });
       });
       return m;
     }
