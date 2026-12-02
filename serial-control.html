@@ -78,8 +78,8 @@ input:focus-visible,button:focus-visible,select:focus-visible,.chk:focus-visible
 .hint{color:var(--muted);font-size:12.5px}
 .warn{color:var(--danger);font-weight:600}
 .ok{color:var(--done-ink);font-weight:600}
-.banner{background:var(--pending);color:var(--pending-ink);border-radius:8px;padding:8px 12px;margin-bottom:12px;display:none}
-.banner.show{display:block}
+.banner{background:var(--pending);color:var(--pending-ink);border-radius:8px;padding:8px 12px;margin-bottom:12px;display:block;visibility:hidden;min-height:calc(1.5em + 16px)}   /* 位置固定保留，出現或消失時下面的版面不會上下跳 */
+.banner.show{visibility:visible}
 
 .print-title{display:none}
 .blocks{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
