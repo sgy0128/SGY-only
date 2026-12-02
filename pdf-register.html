@@ -512,7 +512,6 @@
       for (const c0 of t.slice(12)) {
         let c = c0 === "O" ? "0" : c0;
         if (/[1IL]/.test(c)) fl.push("末三碼的 I / 1 / L 要確認");
-        else if (!/\d/.test(c)) fl.push("末三碼含非數字（" + c + "）");
         tail += c;
       }
       o += tail;
@@ -1213,7 +1212,8 @@
       ' "sticky_who_raw": "便條紙上實際看到的字，照抄",\n' +
       ' "sticky_candidates": [],\n' +
       ' "sticky_transfer": "便條紙上若寫著要「移轉」給某分局（例如「移轉○○分局」），只回分局名稱、不含「分局」二字（例如「板橋」），優先從文末的「分局名單」選；名單裡沒有的分局就照抄你看到的字；沒有這類字樣回空字串。這種情況下 sticky_who 請回空字串（分局名稱不是人名）",\n' +
-      ' "transfer_to": "整頁上任何地方（便條紙、「檢附」上方那行手寫字、右下邊緣等）寫明這件要移轉、送至、轉往某分局或派出所的地方，例如「天單一案至三峽派出所，接收人：許○○」就是三峽；只回分局名稱、不含「分局」「派出所」字樣，優先從文末的「分局名單」選；名單裡沒有就照抄看到的字；完全沒有這類字樣回空字串。注意這和承辦人姓名是兩回事",\n' +
+      ' "transfer_to": "整頁上任何地方（便條紙、「檢附」上方那行手寫字、右下邊緣等）寫明這件要移轉、送至、轉往其他分局的地方，例如「天單一案至三峽派出所，接收人：許○○」就是三峽（三峽在「分局名單」裡，算其他分局，即使手寫成「○○派出所」）；只回分局名稱、不含「分局」「派出所」字樣，優先從文末的「分局名單」選；完全沒有這類字樣回空字串。注意：若是送到本分局（土城分局）轄內的派出所（頂埔、廣福、清水、金城、土城、交通分隊）叫轄內單一，不是移轉給其他分局，這時 transfer_to 回空字串、把派出所名稱填在 local_to。這和承辦人姓名是兩回事",\n' +
+      ' "local_to": "轄內單一：送到本分局轄內某派出所（頂埔、廣福、清水、金城、土城、交通分隊）時，只回該派出所名稱（不含「派出所」「所」字樣）；否則回空字串",\n' +
       ' "cat": "只有 cap 或 xfer 才填：單子上「觸犯法條」那一列的文字，逐字照抄，不要增減",\n' +
       ' "doc_no": "收文條碼下方的數字。格式：民國年3碼（11 開頭）+ 7 碼流水號，共 10 位數字",\n' +
       ' "date": "收文貼紙上的日期，民國年/月/日，例如 115/11/17",\n' +
@@ -1224,7 +1224,7 @@
   /* 送給 Gemini 的固定回傳格式：欄位順序讓 who_raw（實際看到的字）排在 who（判斷結果）前面，先抄字再判斷 */
   const AI_SCHEMA = (() => {
     const S = { type: "STRING" }, A = { type: "ARRAY", items: { type: "STRING" } }, B = { type: "ARRAY", items: { type: "INTEGER" } };
-    const props = { type: S, station_name: S, code: S, code_box: B, who_raw: S, who: S, who_candidates: A, who_box: B, has_sticky: S, sticky_who_raw: S, sticky_who: S, sticky_candidates: A, sticky_transfer: S, transfer_to: S, cat: S, doc_no: S, date: S, note: S };
+    const props = { type: S, station_name: S, code: S, code_box: B, who_raw: S, who: S, who_candidates: A, who_box: B, has_sticky: S, sticky_who_raw: S, sticky_who: S, sticky_candidates: A, sticky_transfer: S, transfer_to: S, local_to: S, cat: S, doc_no: S, date: S, note: S };
     return { type: "OBJECT", properties: props, propertyOrdering: Object.keys(props) };
   })();
   const AI_ZOOM_SCHEMA = { type: "OBJECT", properties: { who_raw: { type: "STRING" }, who: { type: "STRING" }, who_candidates: { type: "ARRAY", items: { type: "STRING" } }, note: { type: "STRING" } }, propertyOrdering: ["who_raw", "who", "who_candidates", "note"] };
@@ -1336,9 +1336,18 @@
     const sTr = aiS(j.sticky_transfer).replace(/移轉|轉往|轉至|警察局|分局/g, "").replace(/[\s「」"'“”○]/g, "").slice(0, 8);   /* 便條紙寫「移轉○○分局」 */
     const sTrD = destFind(sTr) || (/^[\u4e00-\u9fff]{2,8}$/.test(sTr) ? sTr : "");
     const trT = aiS(j.transfer_to).replace(/移轉|轉往|轉至|警察局|分局|派出所/g, "").replace(/[\s「」"'“”○]/g, "").slice(0, 8);
-    const trD = destFind(trT) || (/^[\u4e00-\u9fff]{2,8}$/.test(trT) ? trT : "");
+    let trD = destFind(trT) || (/^[\u4e00-\u9fff]{2,8}$/.test(trT) ? trT : "");
+    /* 轄內單一：送到本分局的派出所（頂埔、廣福…）不是移轉給其他分局，管轄不能填派出所 */
+    const LOCAL = Object.keys(STN_LETTER), locOf = (t) => LOCAL.find((k) => t && t.includes(k)) || "";
+    const rawTr = aiS(j.transfer_to), locRaw = aiS(j.local_to).replace(/派出所|分隊|所/g, "").replace(/[\s「」"'“”○]/g, "");
+    let loc = locOf(trT) || locOf(locRaw) || (locRaw && /^[\u4e00-\u9fff]{2,4}$/.test(locRaw) ? locRaw : "");
+    if (!loc && trD && !DESTS.includes(trD) && /所/.test(rawTr)) loc = trD;
+    if (loc) trD = "";
+    const sTrD2 = locOf(sTrD) ? "" : sTrD;
+    if (locOf(sTrD) && !loc) loc = locOf(sTrD);
     if (!T.type) {
-      if (sTrD || trD) rec.type = "xfer";
+      if (sTrD2 || trD) rec.type = "xfer";
+      else if (loc) rec.type = ty === "occ" ? "occ" : "cap";   /* 轄內單一：不是移轉，依右下角名字當承辦人 */
       else if (ty === "occ" || ty === "cap") rec.type = ty;
       else if (ty === "xfer" && DESTS.some((d) => wAll.includes(d))) rec.type = "xfer";
     }
@@ -1375,7 +1384,7 @@
     if (rec.type === "xfer") {
       rec.sticky = true;
       if (!T.realWho) {
-        const d = sTrD || trD || edgeDest;
+        const d = sTrD2 || trD || edgeDest;
         if (d) { rec.realWho = d; fill.realWho = true; done.push("轉往分局"); }
         else rec.aiMissS = "AI 沒讀到轉往的分局，請自己輸入。";
       }
@@ -1404,7 +1413,7 @@
     const ad = parseDate(aiS(j.date));
     if (ad && !T.date && !rec.nameDate && !rec.ocrDate) rec.ocrDate = ad;
     const fbm = Array.from(new Set((rec.aiModels || []).filter((m) => m && m !== AI.model))), fbNote = fbm.length ? "　由備援模型 " + fbm.join("、") + " 讀取，請特別留意核對" : "";
-    const note = (aiS(j.note) + ((sTrD || trD) && !DESTS.includes(sTrD || trD) ? "　轉往的分局「" + (sTrD || trD) + "」不在已知名單，請對照圖片確認" : "") + (j._zoom ? "　" + j._zoom : "") + fbNote).slice(0, 220);
+    const note = (aiS(j.note) + ((sTrD2 || trD) && !DESTS.includes(sTrD2 || trD) ? "　轉往的分局「" + (sTrD2 || trD) + "」不在已知名單，請對照圖片確認" : "") + (loc && !sTrD2 && !trD ? "　轄內單一至「" + loc + "」所，不算移轉，承辦人依右下角的名字" : "") + (j._zoom ? "　" + j._zoom : "") + fbNote).slice(0, 220);
     rec.aiFlag = done.length ? "AI 已填入：" + done.join("、") + "，請核對" + (note ? "（" + note + "）" : "")
       : (rec.aiMiss || rec.aiMissS) ? "AI 無法確定承辦人，請核對" : note ? "AI 備註：" + note : "";
     rec.aiDone = true;
