@@ -106,12 +106,18 @@ dialog h3{margin-top:0}
 dialog ul{padding-left:18px;margin:8px 0}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:10;max-width:90vw}
 .toast.show{opacity:1}
+#cloudGate{position:fixed;inset:0;z-index:50;background:rgba(15,23,36,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+#cloudGate[hidden]{display:none}
+#cloudGate .gbox{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:22px 26px;max-width:480px;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+#cloudGate h2{margin:0 0 8px;font-size:1.1rem}
+#cloudGate p{margin:0 0 12px;color:var(--muted,var(--ink));font-size:.92rem}
+#cloudGate .gbtn{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 
 @media print{
   @page{size:A4 landscape;margin:6mm}
   body{background:#fff;color:#000;font-size:8pt}
   .wrap{max-width:none;padding:0}
-  .topbar,.pagehead,.panel,.banner,.toast,.noprint{display:none!important}
+  .topbar,.pagehead,.panel,.banner,.toast,.noprint,#cloudGate{display:none!important}
   .print-title{display:block;text-align:center;font-size:15pt;font-weight:700;margin:0 0 1.5mm}
   .blocks{display:flex;gap:0;flex-wrap:nowrap}
   table.blk{flex:1;border:1px solid #000;background:#fff}
@@ -129,6 +135,7 @@ dialog ul{padding-left:18px;margin:8px 0}
   <a class="home" href="index.html" data-nav="index.html" title="回到工具箱首頁"><span class="hi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></span>工具箱首頁</a>
   <button class="theme-btn" id="themeBtn" type="button" aria-label="切換深色或淺色主題" title="切換深色或淺色主題"><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="lbl-dark">深色</span><span class="lbl-light">淺色</span></button>
 </div>
+<div id="cloudGate"><div class="gbox"><h2 id="gTitle">正在從雲端載入資料…</h2><p id="gText">資料全部存在雲端，載入完成前不能編輯。</p><div class="gbtn" id="gBtns" hidden></div></div></div>
 <div class="wrap">
   <header class="pagehead"><h1>流水號管制表</h1></header>
 
@@ -185,7 +192,7 @@ dialog ul{padding-left:18px;margin:8px 0}
       <button id="btnRestore">還原備份…</button>
       <button id="btnClear" class="danger">清空本月</button>
     </div>
-    <div class="row hint"><span id="syncState">資料存於本機瀏覽器</span></div>
+    <div class="row hint"><span id="syncState">正在連線雲端…</span></div>
     <div class="row hint" id="storageNote"></div>
   </div>
 
@@ -214,33 +221,27 @@ const DEFAULT_REASONS=['他轄','已輸入販賣','未建','受理-九大','函�
 
 /* ---------- 資料 ---------- */
 let db={months:{},reasons:DEFAULT_REASONS.slice(),lastBackup:null,lastChange:null,showPend:false};
-let memoryOnly=false,corrupt=false,memWarned=false;
+/* 資料只存在雲端：這裡的 db 只是雲端內容的畫面副本，不寫入瀏覽器的 localStorage */
 function load(){
-  try{
-    const raw=localStorage.getItem(KEY);
-    if(raw){
-      try{const d=JSON.parse(raw); if(d&&d.months){db=Object.assign(db,d);}else throw new Error('bad');}
-      catch(pe){corrupt=true;try{localStorage.setItem(KEY+'.corrupt.'+Date.now(),raw);}catch(e2){}}
-    }
-  }catch(e){memoryOnly=true;}
   DEFAULT_REASONS.forEach(r=>{if(!db.reasons.includes(r))db.reasons.push(r);});
   db.reasons=db.reasons.filter(r=>r!==DUP);   // 「重複」已改成專用欄位，不再當原因選項
-  // 內建 115 年 9–11 月歷史資料：只在第一次載入時放入，不覆蓋已有資料
+}
+// 內建歷史資料：只在雲端「從來沒有資料」時放入，且只補空白月份，不覆蓋任何已有資料
+function seedIfNeeded(){
+  let ch=false;
   if(!(db.seeded>=2)){
     for(const k in SEED){if(!db.months[k]||!Object.keys(db.months[k].items).length)db.months[k]=JSON.parse(JSON.stringify(SEED[k]));}
-    db.seeded=2;
-    if(!corrupt)try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}
+    db.seeded=2;ch=true;
   }
   // 114–115 年各月：把 Excel 裡的紫字編號補成「重複」（只補空白，不動已有的 V／原因）
   if(db.seeded!==3){
     for(const k in SEED_DUP){const m=db.months[k];if(!m)continue;SEED_DUP[k].forEach(n=>{if(!m.items[n])m.items[n]=DUP;});}
-    db.seeded=3;
-    if(!corrupt)try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}
+    db.seeded=3;ch=true;
   }
+  return ch;
 }
 function save(){
   db.lastChange=Date.now();
-  try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){memoryOnly=true;renderNotes();if(!memWarned){memWarned=true;toast('無法儲存到瀏覽器（空間不足或被封鎖），請立即按「備份」下載資料');}}
   renderBanner();
   if(window.__sync&&window.__sync.onSave)window.__sync.onSave();
 }
@@ -348,18 +349,12 @@ function renderReasonList(){
 }
 function renderBanner(){
   const el=$('backupBanner');
-  if(window.__sync&&window.__sync.cloud){el.classList.remove('show');return;}
-  const hasData=Object.values(db.months).some(m=>Object.keys(m.items).length);
-  const days=db.lastBackup?Math.floor((Date.now()-db.lastBackup)/864e5):null;
-  const changed=db.lastChange&&(!db.lastBackup||db.lastChange>db.lastBackup);
-  if(hasData&&changed&&(days===null||days>=7)){
-    el.textContent=days===null?'提醒：還沒有備份過。資料只存在這個瀏覽器裡，請按「備份（JSON）」存一份。':'提醒：距離上次備份已 '+days+' 天，請按「備份（JSON）」再存一份。';
-    el.classList.add('show');
-  }else el.classList.remove('show');
+  if(window.__sync&&window.__sync.dirty){el.textContent='⚠ 剛剛的修改還沒有存到雲端，請先不要關閉這個網頁。';el.classList.add('show');}
+  else el.classList.remove('show');
 }
 function renderNotes(){
   const bk=db.lastBackup?'上次備份：'+new Date(db.lastBackup).toLocaleString('zh-TW'):'尚未備份';
-  $('storageNote').innerHTML='資料自動存在這個瀏覽器（localStorage），改完即存。'+(memoryOnly?' <span class="warn">目前無法寫入瀏覽器儲存空間（可能是無痕模式），關閉分頁後資料會消失，請務必備份。</span>':'')+' '+bk+'。換電腦／換瀏覽器／清除瀏覽資料前請先備份。';
+  $('storageNote').innerHTML='資料只存在雲端，改完約 1～2 秒會自動同步；這台電腦不保存資料，所以關機或清除瀏覽資料都不會掉。「備份（JSON）」可以另外下載一份留底（'+bk+'）。';
 }
 
 /* ---------- 操作 ---------- */
@@ -595,14 +590,9 @@ $('btnXlsx').onclick=async()=>{
 };
 
 /* ---------- 其他 ---------- */
-window.addEventListener('storage',e=>{
-  if(e.key!==KEY||!e.newValue)return;
-  try{const d=JSON.parse(e.newValue);if(d&&d.months){db=Object.assign(db,d);curData();renderReasonList();paintAll();renderBanner();}}catch(_){}
-});
 let tt;function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2600);}
 
 load();
-if(corrupt)setTimeout(()=>toast('瀏覽器內的資料無法讀取，已另存一份（'+KEY+'.corrupt.*），請先不要清除瀏覽資料並聯絡維護者'),300);
 buildBlocks();renderReasonList();
 $('showPend').checked=!!db.showPend;
 try{const last=localStorage.getItem(KEY+'.last');
@@ -611,13 +601,15 @@ try{const last=localStorage.getItem(KEY+'.last');
   if(last&&last!==k&&!(db.months[k]&&Object.keys(db.months[k].items).length)&&db.months[last]){const [y,m]=last.split('-').map(Number);cur={y,m};}
 }catch(e){}
 curData();paintAll();renderNotes();renderBanner();
-try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
 window.__sc={db:()=>db,parseSheet,purpleNums,go,setState};
-window.__sync={cloud:false,onSave:null,get:()=>db,refreshBanner:()=>renderBanner(),
-  set:d=>{db=Object.assign({months:{},reasons:DEFAULT_REASONS.slice(),lastBackup:null,lastChange:null,showPend:false},d);
-    DEFAULT_REASONS.forEach(r=>{if(!db.reasons.includes(r))db.reasons.push(r);});
-    try{localStorage.setItem(KEY,JSON.stringify(db));}catch(e){}
-    curData();renderReasonList();$('showPend').checked=!!db.showPend;paintAll();renderBanner();renderNotes();}};
+let firstSet=true;
+const BASE=()=>({months:{},reasons:DEFAULT_REASONS.slice(),lastBackup:null,lastChange:null,showPend:false});
+const showAll=()=>{curData();renderReasonList();$('showPend').checked=!!db.showPend;paintAll();renderBanner();renderNotes();};
+window.__sync={cloud:false,dirty:false,onSave:null,get:()=>db,refreshBanner:()=>renderBanner(),
+  /* 用雲端的內容取代畫面上的資料；回傳是否補了內建資料（需要再存回雲端） */
+  set:d=>{db=Object.assign(BASE(),d);if(firstSet){firstSet=false;try{const last=localStorage.getItem(KEY+'.last'),k=key(cur.y,cur.m);if(last&&last!==k&&!(db.months[k]&&Object.keys(db.months[k].items).length)&&db.months[last]){const [y,m]=last.split('-').map(Number);cur={y,m};}}catch(e){}}DEFAULT_REASONS.forEach(r=>{if(!db.reasons.includes(r))db.reasons.push(r);});db.reasons=db.reasons.filter(r=>r!==DUP);const ch=seedIfNeeded();showAll();return ch;},
+  /* 雲端完全沒有資料時，建立一份新的（含內建歷史資料） */
+  fresh:()=>{db=BASE();seedIfNeeded();db.lastChange=Date.now();showAll();}};
 })();
 </script>
 <script>
@@ -634,63 +626,82 @@ window.__sync={cloud:false,onSave:null,get:()=>db,refreshBanner:()=>renderBanner
 })();
 </script>
 <script type="module">
-/* ---------- 雲端同步（Firebase Firestore，單一文件 sgy/serial-control） ---------- */
+/* ---------- 雲端（Firebase Firestore，單一文件 sgy/serial-control）：資料只存在雲端 ---------- */
 const CFG={apiKey:"AIzaSyCDU0fmfF6jUHMuzlTl5YzFZ0clvEjsth4",authDomain:"clearance-rate.firebaseapp.com",projectId:"clearance-rate",storageBucket:"clearance-rate.firebasestorage.app",messagingSenderId:"992680368557",appId:"1:992680368557:web:e2c60dfe77595f8f0ca924"};
-const V="10.14.1", KEY="serialControl.v1", SK=KEY+".syncts", PK=KEY+".prev", CID=Math.random().toString(36).slice(2);
-const H=window.__sync;
-const st=(t,cls)=>{const e=document.getElementById("syncState"); if(e){e.textContent=t; e.className=cls||"";}};
-const okc="ok", hhmm=()=>{const d=new Date();return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
-const lt=()=>H.get().lastChange||0;
-const hasData=()=>Object.values(H.get().months).some(m=>Object.keys(m.items).length);
-const getSk=()=>{try{return +localStorage.getItem(SK)||0}catch(e){return 0}};
-const setSk=t=>{try{localStorage.setItem(SK,String(t))}catch(e){}};
-let fs=null, ref=null, timer=null, pending=null;
-try{
-  const [A,F]=await Promise.all([import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`)]);
-  ref=F.doc(F.getFirestore(A.initializeApp(CFG)),"sgy","serial-control"); fs=F;
-}catch(e){ st("雲端載入失敗，資料只存在這台瀏覽器","warn"); }
-if(fs){
-  const withTimeout=(p,ms=12000)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error("timeout")),ms))]);
-  const push=async()=>{
-    const ts=lt()||Date.now(); st("同步中…");
-    try{ await withTimeout(fs.setDoc(ref,{data:JSON.stringify(H.get()),updatedAt:ts,by:CID})); setSk(ts); H.cloud=true; H.refreshBanner(); st("☁ 已同步 "+hhmm(),okc); }
-    catch(e){ st("連不上雲端，目前只存在這台瀏覽器（請記得備份）","warn"); }
-  };
-  const showRestore=()=>{ if(document.getElementById("restorePrev")) return; const e=document.getElementById("syncState"); if(!e) return;
-    const a=document.createElement("a"); a.id="restorePrev"; a.href="#"; a.style.marginLeft="10px"; a.textContent="還原被雲端蓋掉的本機資料";
-    a.onclick=ev=>{ ev.preventDefault(); try{ H.set(JSON.parse(localStorage.getItem(PK))); const d=H.get(); d.lastChange=Date.now(); H.set(d); push(); a.remove(); }catch(x){ alert("沒有可還原的資料"); } };
-    e.after(a); };
-  const stash=incoming=>{ if(!hasData()||JSON.stringify(H.get())===incoming) return; try{ localStorage.setItem(PK,JSON.stringify(H.get())); }catch(e){} showRestore(); };
-  const apply=d=>{ stash(d.data); try{ H.set(JSON.parse(d.data)); }catch(e){ return; } setSk(d.updatedAt||0); H.cloud=true; H.refreshBanner(); st("☁ 已同步 "+hhmm(),okc); };
-  const incoming=d=>{
-    if(!d||!d.data||d.by===CID||(d.updatedAt||0)<=lt()) return;
-    const a=document.activeElement; if(a&&a.tagName==="INPUT"){ pending=d; return; }
-    apply(d);
-  };
-  document.addEventListener("focusout",()=>{ if(pending){const d=pending;pending=null;setTimeout(()=>incoming(d),0);} });
-  H.onSave=()=>{ clearTimeout(timer); st("同步中…"); timer=setTimeout(push,1500); };
-  st("同步中…");
-  let first=true;
-  fs.onSnapshot(ref,snap=>{
-    if(first){
-      first=false;
-      if(!snap.exists()){ push(); return; }
-      const d=snap.data();
-      if(d.data===JSON.stringify(H.get())){ setSk(Math.max(getSk(),d.updatedAt||0)); H.cloud=true; H.refreshBanner(); st("☁ 已同步 "+hhmm(),okc); return; }
-      if(!getSk()&&hasData()){   // 這台有資料、但從沒同步過：不可默默被雲端蓋掉
-        const mine=confirm("雲端已有一份流水號管制表資料，和這台瀏覽器裡的不同。\n\n按「確定」：用這台的資料，覆蓋雲端。\n按「取消」：改用雲端的資料（這台的會先備份，可按下方「還原」找回）。");
-        if(mine) push(); else apply(d);
-        return;
-      }
-      if((d.updatedAt||0)>lt()) apply(d);
-      else if((d.updatedAt||0)<lt()) push();
-      else { H.cloud=true; H.refreshBanner(); st("☁ 已同步 "+hhmm(),okc); }
-      return;
+const V="10.14.1", CID=Math.random().toString(36).slice(2);
+const H=window.__sync, el=id=>document.getElementById(id);
+const st=(t,cls)=>{const e=el("syncState"); if(e){e.textContent=t; e.className=cls||"";}};
+const hhmm=()=>{const d=new Date();return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")};
+const withTimeout=(p,ms=15000)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error("timeout")),ms))]);
+const gate={
+  show(title,text,btns){ el("gTitle").textContent=title; el("gText").textContent=text; const b=el("gBtns"); b.innerHTML=""; (btns||[]).forEach(x=>{const k=document.createElement("button"); k.textContent=x[0]; k.onclick=x[1]; b.appendChild(k);}); b.hidden=!(btns&&btns.length); el("cloudGate").hidden=false; },
+  hide(){ el("cloudGate").hidden=true; }
+};
+let F=null, fdb=null, ref=null, ready=false, baseTs=0, ver=0, pushing=false, again=false, timer=null, retryT=null, pending=null;
+const setDirty=v=>{ H.dirty=v; H.refreshBanner(); };
+
+async function connect(){
+  ready=false; gate.show("正在從雲端載入資料…","資料全部存在雲端，載入完成前不能編輯。");
+  try{
+    if(!F){
+      const [A,FF]=await Promise.all([import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`)]);
+      F=FF; fdb=F.getFirestore(A.initializeApp(CFG)); ref=F.doc(fdb,"sgy","serial-control");
     }
-    if(snap.metadata.hasPendingWrites) return;
-    incoming(snap.data());
-  },()=>st("連不上雲端，目前只存在這台瀏覽器（請記得備份）","warn"));
+  }catch(e){ st("無法載入雲端元件","warn"); gate.show("無法載入雲端元件","請確認這台電腦可以連上網路，再按「重新連線」。",[["重新連線",connect]]); return; }
+  let snap;
+  try{ snap=await withTimeout(F.getDocFromServer(ref)); }
+  catch(e){ st("連不上雲端","warn"); gate.show("連不上雲端","資料只存在雲端，連不上就無法顯示或修改，避免弄丟紀錄。請確認網路後按「重新連線」。",[["重新連線",connect]]); return; }
+  if(!snap.exists()){
+    st("雲端還沒有資料","warn");
+    gate.show("雲端還沒有流水號管制表的資料","如果這是第一次使用，可以建立新的資料（含內建的歷史資料）。如果以前有資料，請先不要建立，聯絡維護者確認。",[["重新連線",connect],["建立新的資料",async()=>{ H.fresh(); baseTs=0; ready=true; const ok=await push(); if(ok){ H.cloud=true; gate.hide(); } else { ready=false; gate.show("建立失敗","沒有寫進雲端，請確認網路後再試。",[["重新連線",connect]]); } }]]);
+    return;
+  }
+  const d=snap.data(); let seeded=false;
+  try{ seeded=H.set(JSON.parse(d.data)); }catch(e){ st("雲端資料格式有誤","warn"); gate.show("雲端資料格式有誤","為了不損壞資料，已停止載入，請聯絡維護者。",[["重新連線",connect]]); return; }
+  baseTs=d.updatedAt||0; ready=true; H.cloud=true; setDirty(false);
+  if(seeded){ H.get().lastChange=Date.now(); await push(); }
+  gate.hide(); st("☁ 已連線雲端 "+hhmm(),"ok");
+  F.onSnapshot(ref,sn=>{ if(!sn.exists()||sn.metadata.hasPendingWrites||sn.metadata.fromCache) return; incoming(sn.data()); },()=>st("雲端連線中斷，修改可能存不進去","warn"));
 }
+async function push(){
+  if(!ready) return false;
+  if(pushing){ again=true; return false; }
+  pushing=true; clearTimeout(retryT);
+  const myVer=ver, base=baseTs, ts=Math.max(Date.now(),base+1), data=JSON.stringify(H.get());
+  st("同步中…");
+  try{
+    await withTimeout(F.runTransaction(fdb,async tx=>{
+      const s=await tx.get(ref);
+      if(s.exists()&&(s.data().updatedAt||0)>base){ const e=new Error("conflict"); e.conflict=true; throw e; }   // 另一台電腦在這之間更新過：不覆蓋
+      tx.set(ref,{data,updatedAt:ts,by:CID});
+    }));
+    baseTs=ts; if(ver===myVer) setDirty(false);
+    st("☁ 已同步 "+hhmm(),"ok"); return true;
+  }catch(e){
+    if(e&&e.conflict){ await takeCloud("雲端上有另一台電腦剛更新過資料。\n\n為了不蓋掉對方的紀錄，已重新載入雲端最新的內容；你剛剛的修改沒有存進去，請再操作一次。"); return false; }
+    setDirty(true); st("連不上雲端，修改還沒存進去（會自動重試，請先不要關閉網頁）","warn"); retryT=setTimeout(push,8000); return false;
+  }finally{
+    pushing=false; if(again){ again=false; push(); }
+  }
+}
+async function takeCloud(note){
+  try{
+    const sn=await withTimeout(F.getDocFromServer(ref)); if(!sn.exists()) return;
+    const d=sn.data(); H.set(JSON.parse(d.data)); baseTs=d.updatedAt||0; ver++; setDirty(false); st("☁ 已同步 "+hhmm(),"ok");
+    if(note) alert(note);
+  }catch(e){ st("連不上雲端","warn"); }
+}
+function incoming(d){
+  if(!d||!d.data||d.by===CID||(d.updatedAt||0)<=baseTs) return;
+  if(H.dirty) return;   // 自己有還沒存進去的修改：等自己的存檔去處理衝突
+  const a=document.activeElement; if(a&&a.tagName==="INPUT"){ pending=d; return; }
+  try{ H.set(JSON.parse(d.data)); baseTs=d.updatedAt||0; st("☁ 已同步 "+hhmm(),"ok"); }catch(e){}
+}
+document.addEventListener("focusout",()=>{ if(pending){const d=pending;pending=null;setTimeout(()=>incoming(d),0);} });
+H.onSave=()=>{ if(!ready) return; ver++; setDirty(true); clearTimeout(timer); st("同步中…"); timer=setTimeout(push,1500); };
+window.addEventListener("online",()=>{ if(!ready&&!F) return; if(!ready) connect(); else if(H.dirty) push(); });
+window.addEventListener("beforeunload",e=>{ if(H.dirty){ e.preventDefault(); e.returnValue=""; } });
+connect();
 </script>
 </body>
 </html>
