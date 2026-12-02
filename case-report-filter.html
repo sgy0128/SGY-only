@@ -1,34 +1,30 @@
 <!doctype html>
-<html lang="zh-Hant" data-theme="light">
+<html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>案件資料篩選</title>
-<script>(function(){var t=null,m=location.search.match(/[?&]theme=(dark|light)/);try{if(m){t=m[1];localStorage.setItem("pdf-tools-theme",t)}else t=localStorage.getItem("pdf-tools-theme")}catch(e){if(m)t=m[1]}document.documentElement.dataset.theme=t==="dark"?"dark":"light"})();</script>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23c2255c'/%3E%3Cpath d='M14 16h36L36 33v14l-8 4V33z' fill='white'/%3E%3C/svg%3E">
 <style>
-:root{color-scheme:light;--bg:#fbfcfe;--card:#ffffff;--line:#e3e9f2;--ink:#19263a;--sub:#5d6b82;--main:#2563eb;--mainbg:#e5eeff;--warn:#b45309;--th:#f0f4fa;--dropbg:#f4f8ff;--dropline:#9db6dd;--ybg:#fff7e6;--yline:#e0a84a;--ok:#177a3c;--bad:#c0392b;--accent:#2563eb}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1724;--card:#172133;--line:#2a3750;--ink:#e7edf7;--sub:#94a3bb;--main:#6b9bff;--mainbg:#1b2c52;--warn:#f0b36a;--th:#1d2a40;--dropbg:#14233f;--dropline:#3a5288;--ybg:#3a3014;--yline:#7a5f1e;--ok:#5fd3a0;--bad:#ff8a80;--accent:#6b9bff}
+:root{--bg:#f5f6f8;--card:#fff;--line:#d9dde3;--ink:#1f2933;--sub:#6b7785;--main:#1f5fbf;--mainbg:#e8f0fc;--warn:#b45309}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
-header{max-width:2600px;margin:0 auto;padding:20px 12px 0;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-header h1{margin:0;font-size:1.5rem;line-height:1.3}
-header p{margin:2px 0 0;font-size:13px;color:var(--sub)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+header{padding:16px 24px;background:#1b3a6b;color:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:20px}
+header p{margin:2px 0 0;font-size:13px;opacity:.8}
 header .btns{display:flex;gap:8px}
-main{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:16px;padding:16px 12px 64px;max-width:2600px;margin:0 auto}
+main{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:16px;padding:16px 24px;max-width:1400px;margin:auto}
 @media(max-width:860px){main{grid-template-columns:1fr;padding:12px}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
 .card h2{margin:0 0 10px;font-size:15px}
 label{cursor:pointer}
 .fields label{display:block;padding:3px 0}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
-button{font:inherit;color:var(--ink);border:1px solid var(--line);background:var(--card);border-radius:7px;padding:4px 10px;cursor:pointer}
+button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:7px;padding:4px 10px;cursor:pointer}
 button:hover{background:var(--mainbg);border-color:var(--main)}
 button.primary{background:var(--main);color:#fff;border-color:var(--main)}
-:root[data-theme="dark"] button.primary{color:#0b1220}
-button.primary:hover{background:var(--main);filter:brightness(.92)}
-header button{font-weight:600;padding:6px 16px}
-input[type=search],input[type=text]{font:inherit;background:var(--card);color:var(--ink);padding:5px 9px;border:1px solid var(--line);border-radius:7px;min-width:0}
+button.primary:hover{background:#174b99}
+header button{background:#fff;color:#1b3a6b;font-weight:600;padding:6px 16px}
+input[type=search],input[type=text]{font:inherit;padding:5px 9px;border:1px solid var(--line);border-radius:7px;min-width:0}
 input[type=search]{flex:1;min-width:120px}
 .people{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:2px 8px;max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:7px;padding:6px 8px}
 .people label{white-space:nowrap}
@@ -36,45 +32,32 @@ input[type=search]{flex:1;min-width:120px}
 .note{color:var(--warn);font-size:12px}
 .hint{color:var(--sub);font-size:12.5px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
-.chip{border:1px solid var(--line);border-radius:16px;padding:2px 11px;background:var(--card);cursor:pointer;user-select:none}
+.chip{border:1px solid var(--line);border-radius:16px;padding:2px 11px;background:#fff;cursor:pointer;user-select:none}
 .chip.on{background:var(--mainbg);border-color:var(--main);color:var(--main);font-weight:600}
-.chip.part{background:var(--ybg);border-color:var(--yline)}
-textarea{width:100%;min-height:340px;font:14px/1.7 "Noto Sans TC","Microsoft JhengHei",monospace;padding:10px;border:1px solid var(--line);border-radius:7px;resize:vertical;background:var(--card);color:var(--ink)}
+.chip.part{background:#fff7e6;border-color:#e0a84a}
+textarea{width:100%;min-height:340px;font:14px/1.7 "Noto Sans TC","Microsoft JhengHei",monospace;padding:10px;border:1px solid var(--line);border-radius:7px;resize:vertical}
 table{border-collapse:collapse;width:100%}
 th,td{border:1px solid var(--line);padding:4px 9px;text-align:left}
-th{background:var(--th)}
+th{background:#f0f2f5}
 td.n{width:42px;text-align:center;color:var(--sub)}
-td input{width:100%;border:0;color:var(--ink);font:inherit;letter-spacing:1px;padding:2px 0;background:transparent}
+td input{width:100%;border:0;font:inherit;letter-spacing:1px;padding:2px 0;background:transparent}
 td input.up{text-transform:uppercase}
-td input:focus{outline:2px solid var(--main);outline-offset:2px;background:var(--card)}
-td input.bad{color:var(--bad)}
-.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1f2933;color:#fff;border:1px solid #475569;padding:8px 18px;border-radius:20px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+td input:focus{outline:2px solid var(--main);outline-offset:2px;background:#fff}
+td input.bad{color:#c0392b}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1f2933;color:#fff;padding:8px 18px;border-radius:20px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
 .toast.on{opacity:1}
 
-/* ===== 工具箱共用：頂部列 ===== */
-[hidden]{display:none!important}
-.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;height:56px;margin:0;padding:0 24px;background:var(--card);border-bottom:1px solid var(--line)}
-.home{display:inline-flex;align-items:center;gap:8px;padding:5px 14px 5px 6px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);text-decoration:none;font-size:.88rem;font-weight:600;white-space:nowrap;transition:border-color .15s,color .15s}
-.home .hi{width:26px;height:26px;border-radius:50%;background:var(--mainbg);color:var(--main);display:flex;align-items:center;justify-content:center}
-.home .hi svg{width:14px;height:14px}
-.home:hover,.home:focus-visible{border-color:var(--main);color:var(--main);outline:none}
-.theme-btn{display:inline-flex;align-items:center;gap:6px;margin-left:auto;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:.85rem;cursor:pointer;white-space:nowrap}
-.theme-btn svg{width:16px;height:16px}
-.theme-btn .i-sun,.theme-btn .lbl-light{display:none}
-:root[data-theme="dark"] .theme-btn .i-sun,:root[data-theme="dark"] .theme-btn .lbl-light{display:inline}
-:root[data-theme="dark"] .theme-btn .i-moon,:root[data-theme="dark"] .theme-btn .lbl-dark{display:none}
-
 /* 匯入區 */
-.drop{border:2px dashed var(--dropline);border-radius:10px;padding:18px 12px;text-align:center;background:var(--dropbg);cursor:pointer;transition:.15s}
+.drop{border:2px dashed #9db6dd;border-radius:10px;padding:18px 12px;text-align:center;background:#f7faff;cursor:pointer;transition:.15s}
 .drop:hover,.drop.over{background:var(--mainbg);border-color:var(--main)}
 .drop b{display:block;font-size:15px;color:var(--main)}
 .drop span{font-size:12.5px;color:var(--sub)}
 .status{margin-top:8px;font-size:13px}
-.status.ok{color:var(--ok)}.status.err{color:var(--bad)}
+.status.ok{color:#177a3c}.status.err{color:#c0392b}
 .kv{display:grid;grid-template-columns:78px 1fr;gap:6px 8px;align-items:center}
 .kv label{color:var(--sub);font-size:13px;cursor:default}
 .kv input{width:100%}
-.extra{background:var(--ybg);border:1px solid var(--yline);border-radius:8px;padding:8px 10px;margin-top:8px;font-size:13px}
+.extra{background:#fff7e6;border:1px solid #f0cf94;border-radius:8px;padding:8px 10px;margin-top:8px;font-size:13px}
 .extra button{padding:1px 8px;margin:2px 3px 2px 0}
 
 /* ===== 列印 ===== */
@@ -82,8 +65,8 @@ td input.bad{color:var(--bad)}
 @media print{
   @page{size:A4;margin:16mm}
   body{background:#fff;font-size:12pt}
-  header,main,.toast,.topbar{display:none!important}
-  #sheet{display:block;color:#000}
+  header,main,.toast{display:none!important}
+  #sheet{display:block}
   #sheet h1{font-size:16pt;text-align:center;margin:0 0 10px}
   #sheet h3{font-size:12pt;margin:14px 0 4px}
   #sheet table{page-break-inside:auto;margin-bottom:6px}
@@ -96,7 +79,6 @@ td input.bad{color:var(--bad)}
 </style>
 </head>
 <body>
-<div class="topbar"><a class="home" data-nav="index.html" href="index.html" title="回到工具箱首頁"><span class="hi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></span>工具箱首頁</a><button class="theme-btn" id="themeBtn" type="button" aria-label="切換深色或淺色主題" title="切換深色或淺色主題"><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="lbl-dark">深色</span><span class="lbl-light">淺色</span></button></div>
 <header>
   <div>
     <h1>案件資料篩選</h1>
@@ -237,8 +219,8 @@ function parseReport(pages){
   /* --- 抬頭資料 --- */
   for(const l of flat){
     const t = l.text.replace(/\s+/g,' ');
-    if(!out.unit && /報告書/.test(t)){
-      const m = t.replace(/\s/g,'').match(/^(.*?)(?:刑事案件報告書|案件報告書|報告書)/);
+    if(!out.unit && /報告書|移送書/.test(t)){
+      const m = t.replace(/\s/g,'').match(/^(.*?)(?:刑事案件報告書|案件報告書|少年事件移送書|事件移送書|移送書|報告書)/);
       if(m && m[1]) out.unit = m[1];
     }
     if(!out.date){ const m = t.match(/發文日期[：:]\s*(\S+)/); if(m) out.date = m[1]; }
@@ -265,7 +247,7 @@ function parseReport(pages){
     if(it.x<100 && /^犯罪嫌疑人/.test(s)){ section='suspects'; }
     if(it.x<100 && /^關係人/.test(s) && (s.length<=3 || /性別/.test(s))){ section='people'; }
     if(/何種關係/.test(s)) relX = posOf(it,'何種關係');
-    if(it.x<100 && (/^選任辯護人/.test(s) || /^上列嫌犯/.test(s) || s==='犯罪時間')){ section=null; continue; }
+    if(it.x<100 && (/^(選任辯護人|輔佐人)/.test(s) || /^上列/.test(s) || /^(犯罪|行為)時間/.test(s))){ section=null; continue; }
     if(!section) continue;
     if(/^[男女]$/.test(s) && Math.abs(it.x-gCol)<=12){
       recs.push({sec:section, sex:s, p:it.p, y:it.y, k:key(it.p,it.y), name:'', id:'', rel:''});
@@ -301,14 +283,19 @@ function parseReport(pages){
   const cont   = /^[至\d年月日時分止~－\-、，,（）()]+$/;
   for(let pi=0; pi<lines.length && !out.time; pi++){
     const ls = lines[pi];
-    const li = ls.findIndex(l=>l.x<100 && /犯罪時間/.test(l.text));
+    const li = ls.findIndex(l=>l.x<100 && /(犯罪|行為)時間/.test(l.text));
     if(li<0) continue;
     const L = ls[li];
-    const cands = ls.filter(l=>l.x>=110 && Math.abs(l.y-L.y)<=30 && timeRe.test(l.text.replace(/\s+/g,'')));
-    if(!cands.length) continue;
-    cands.sort((a,b)=>Math.abs(a.y-L.y)-Math.abs(b.y-L.y));
-    const first = cands[0];
-    let txt = first.text.replace(/\s+/g,'');
+    let first, txt;
+    const same = L.text.replace(/\s+/g,'').match(/(?:犯罪|行為)時間((?:民國)?\d{2,3}年.*)$/);
+    if(same){ first = L; txt = same[1]; }          /* 標題與時間在同一行 */
+    else {
+      const cands = ls.filter(l=>l.x>=110 && Math.abs(l.y-L.y)<=30 && timeRe.test(l.text.replace(/\s+/g,'')));
+      if(!cands.length) continue;
+      cands.sort((a,b)=>Math.abs(a.y-L.y)-Math.abs(b.y-L.y));
+      first = cands[0];
+      txt = first.text.replace(/\s+/g,'');
+    }
     let idx = ls.indexOf(first), last = first;
     while(idx+1<ls.length){
       const nx = ls[idx+1];
@@ -542,19 +529,6 @@ $('#print').onclick = ()=>{ buildSheet(); window.print(); };
 window.addEventListener('beforeprint', buildSheet);
 
 renderAll();
-</script>
-<script>
-(function () {
-  function cur() { return document.documentElement.dataset.theme === "dark" ? "dark" : "light"; }
-  function sync() { var t = cur(); document.querySelectorAll("a[data-nav]").forEach(function (a) { a.href = a.getAttribute("data-nav") + "?theme=" + t; }); }
-  var b = document.getElementById("themeBtn");
-  if (b) b.addEventListener("click", function () {
-    var n = cur() === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = n;
-    try { localStorage.setItem("pdf-tools-theme", n); } catch (e) {}
-    sync();
-  });
-  sync();
-})();
 </script>
 </body>
 </html>
