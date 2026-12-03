@@ -69,12 +69,17 @@ dialog textarea{min-height:130px;font-family:Consolas,monospace;font-size:12px}
 .vrow label{margin:0;align-self:center}
 
 /* ===== 憑證版面（依原 Excel 格子重建） ===== */
-.sheet{background:#fff;margin:0 auto 16px;width:max-content;padding:14px 12px;zoom:.9;box-shadow:0 1px 6px rgba(0,0,0,.3)}
+.sheet{background:#fff;margin:0 auto 16px;width:max-content;padding:14px 12px;zoom:.8;box-shadow:0 1px 6px rgba(0,0,0,.3)}
 table.v{border-collapse:collapse;table-layout:fixed;font-family:"標楷體","DFKai-SB","BiauKai","Kaiti TC",serif;color:#000;background:#fff}
 table.v td{padding:0 2px;overflow:hidden;line-height:1.15;border:0 solid #000}
 #mmChips{display:flex;flex-wrap:wrap;gap:6px}
 .mmc{border:1px solid var(--line);border-radius:999px;padding:3px 12px;cursor:pointer;background:var(--card);font-size:13px;user-select:none}
 .mmc.on{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)} .mmc.lock{cursor:default;opacity:.85} .mmc.empty{color:var(--mute);border-style:dashed}
+#mmCombo{display:flex;flex-direction:column;gap:6px}
+.pvrow{display:flex;gap:14px;align-items:flex-start}.pvrow #previewWrap{flex:1;min-width:0}
+.mmright{flex:none;width:118px;position:sticky;top:70px;border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--cellbg)}
+.mmright .mmc{text-align:center}
+@media(max-width:640px){.pvrow{flex-direction:column}.mmright{width:100%;position:static}#mmCombo{flex-direction:row;flex-wrap:wrap}}
 #vnoRow{display:flex;flex-wrap:wrap;gap:8px 18px;margin:10px 0}
 table.v .vl{position:absolute;left:0;display:flex;align-items:center;justify-content:center;font-weight:bold;line-height:1;white-space:nowrap;color:#000;pointer-events:none}
 @media print{
@@ -82,6 +87,7 @@ table.v .vl{position:absolute;left:0;display:flex;align-items:center;justify-con
   @page{size:A4 portrait;margin:9.9mm 7.1mm}
   html,body{background:#fff!important;color:#000}
   .no-print{display:none!important}
+  .pvrow{display:block}
   main{display:block;padding:0;max-width:none}
   .card{border:none;padding:0;background:none}
   #previewWrap{background:none;padding:0;max-height:none;overflow:visible;border-radius:0}
@@ -115,7 +121,7 @@ table.v .vl{position:absolute;left:0;display:flex;align-items:center;justify-con
   <section class="card">
     <div class="no-print">
       <h2 id="monthTitle">本月核銷憑證</h2>
-      <div style="margin:8px 0 2px"><b>一起核銷的月份</b> <span class="hint">（點月份可多選；金額會依廠商加總成一張憑證，用途說明的月份會變成「9、10月」）</span></div>
+      <div style="margin:2px 0 6px"><b>看哪個月的憑證</b> <span class="hint">（點月份切換預覽；要合併多個月請用預覽右邊的「一起核銷」）</span></div>
       <div id="mmChips"></div>
       <div class="vlist" id="vlist"></div>
       <div id="vnoRow"></div>
@@ -132,7 +138,15 @@ table.v .vl{position:absolute;left:0;display:flex;align-items:center;justify-con
       </div>
       <p class="hint" style="margin:0 0 10px">下方預覽的內容可以直接點進去修改文字（例如品名、用途說明），列印的就是畫面上看到的樣子；重新勾選或改金額會重新產生。列印時瀏覽器「更多設定」請把邊界設為「預設」、取消「頁首及頁尾」，也可選「另存為 PDF」。</p>
     </div>
+    <div class="pvrow">
     <div id="previewWrap"><div id="sheets" contenteditable="true" spellcheck="false"></div></div>
+        <aside class="mmright no-print">
+          <b>一起核銷</b>
+          <span class="hint" style="font-size:12px">直接點要合併的月份就好</span>
+          <div id="mmCombo"></div>
+          <button id="mmClear" type="button">清除</button>
+        </aside>
+    </div>
   </section>
 </main>
 
@@ -179,7 +193,7 @@ const DEFAULT_VENDORS = [
 const DEFAULT_STATE = {settings:{budget:360000, vendors:DEFAULT_VENDORS}, years:{}};
 const LS_STATE="hexiao_state_v1", LS_FB="hexiao_fbcfg_v1", LS_FBPATH="hexiao_fbpath_v1";
 
-let state = null, curYear = rocNow().y, curMonth = Math.max(1, rocNow().m-1) /* 預設上個月 */, included = {}, selMonths = [curMonth];
+let state = null, curYear = rocNow().y, curMonth = Math.max(1, rocNow().m-1) /* 預設上個月 */, included = {}, selMonths = [] /* 一起核銷的月份；空的就只看 curMonth 那一個月 */;
 let db=null, cloudOk=false, saveTimer=null;
 
 function rocNow(){const d=new Date();return {y:d.getFullYear()-1911,m:d.getMonth()+1}}
@@ -300,33 +314,33 @@ $("grid").addEventListener("input",e=>{
 });
 $("grid").addEventListener("click",e=>{
   const p=e.target.closest("[data-pick]"); if(!p) return;
-  curMonth=+p.dataset.pick; selMonths=[curMonth]; document.querySelectorAll("#grid tbody tr").forEach(r=>r.classList.toggle("sel",+r.dataset.m===curMonth));
+  setCur(+p.dataset.pick);
   renderMonth();
 });
 
 /* ---------- 本月核銷 / 憑證 ---------- */
 /* 一起核銷的月份：curMonth 一定包含在內，其餘由上方月份按鈕勾選 */
-function selM(){ const s=new Set(selMonths); s.add(curMonth); return [...s].sort((a,b)=>a-b) }
+function selM(){ return selMonths.length? [...new Set(selMonths)].sort((a,b)=>a-b) : [curMonth] }
+function setCur(m){ curMonth=m; selMonths=[]; document.querySelectorAll("#grid tbody tr").forEach(r=>r.classList.toggle("sel",+r.dataset.m===curMonth)) }
 const monthLabel=()=>selM().join("、");
 const selKey=()=>curYear+"-"+selM().join(",");
 const amtSel=vid=>selM().reduce((t,m)=>t+amt(curYear,m,vid),0);
 function monthVendors(){ return state.settings.vendors.filter(v=>amtSel(v.id)>0) }
 function renderChips(){
-  $("mmChips").innerHTML=Array.from({length:12},(_,i)=>i+1).map(m=>{
-    const has=monthTotal(curYear,m)>0, on=selM().includes(m);
-    return `<span class="mmc${on?" on":""}${m===curMonth?" lock":""}${has?"":" empty"}" data-mm="${m}">${m}月</span>`;
-  }).join("");
+  const M=Array.from({length:12},(_,i)=>i+1), combo=selMonths.length>0;
+  $("mmChips").innerHTML=M.map(m=>`<span class="mmc${!combo&&m===curMonth?" on":""}${monthTotal(curYear,m)>0?"":" empty"}" data-view="${m}">${m}月</span>`).join("");
+  $("mmCombo").innerHTML=M.map(m=>`<span class="mmc${selMonths.includes(m)?" on":""}${monthTotal(curYear,m)>0?"":" empty"}" data-mm="${m}">${selMonths.includes(m)?"✓ ":""}${m}月</span>`).join("");
   $("vnoRow").innerHTML=selM().filter(m=>state.settings.vendors.some(v=>amt(curYear,m,v.id)>0)).map(m=>
     `<label class="hint">${m}月 簽證編號 <input type="text" data-vno="${m}" value="${esc(((state.years[curYear]||{})[m]||{}).vno||"")}" placeholder="例：558-115-0000044020" style="width:210px"></label>`).join("");
 }
-$("mmChips").addEventListener("click",e=>{
-  const c=e.target.closest("[data-mm]"); if(!c) return; const m=+c.dataset.mm; if(m===curMonth) return;
-  selMonths=selM().includes(m)?selM().filter(x=>x!==m):[...selM(),m]; renderMonth();
-});
+$("mmChips").addEventListener("click",e=>{ const c=e.target.closest("[data-view]"); if(!c) return; setCur(+c.dataset.view); renderMonth() });
+$("mmCombo").addEventListener("click",e=>{ const c=e.target.closest("[data-mm]"); if(!c) return; const m=+c.dataset.mm;
+  selMonths=selMonths.includes(m)?selMonths.filter(x=>x!==m):[...selMonths,m]; renderMonth() });
+$("mmClear").onclick=()=>{ selMonths=[]; renderMonth() };
 $("vnoRow").addEventListener("input",e=>{ const m=+e.target.dataset.vno; if(!m) return; cell(curYear,m).vno=e.target.value.trim(); scheduleSave() });
 function renderMonth(){
   const y=curYear,m=curMonth, list=monthVendors(), lab=monthLabel();
-  $("monthTitle").textContent=`民國 ${y} 年 ${lab} 月核銷憑證`;
+  $("monthTitle").textContent=`民國 ${y} 年 ${lab} 月核銷憑證`+(selMonths.length>1?"（合併）":"");
   const key=selKey(); included[key]=included[key]||{};
   renderChips();
   $("fillDate").value=(state.years[y]&&state.years[y][m]&&state.years[y][m].date)||"";
@@ -642,7 +656,7 @@ function fillYears(){
   const now=rocNow().y, set=new Set([now-1,now,now+1,...Object.keys(state.years).map(Number)]);
   $("yearSel").innerHTML=[...set].sort((a,b)=>b-a).map(y=>`<option value="${y}" ${y===curYear?"selected":""}>${y}</option>`).join("");
 }
-$("yearSel").onchange=e=>{ curYear=+e.target.value; selMonths=[curMonth]; renderGrid(); renderMonth() };
+$("yearSel").onchange=e=>{ curYear=+e.target.value; selMonths=[]; renderGrid(); renderMonth() };
 
 /* ---------- 主題（與工具箱共用） ---------- */
 function curTheme(){return document.documentElement.dataset.theme==="dark"?"dark":"light"}
