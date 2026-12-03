@@ -62,6 +62,7 @@
   a.tool.register { --c: #2f855a; --cs: rgba(47,133,90,.14); }
   a.tool.ledger { --c: #b45309; --cs: rgba(180,83,9,.14); }
   :root[data-theme="dark"] a.tool.ledger { --c: #fbbf24; --cs: rgba(251,191,36,.16); }
+  a.tool.claim { --c: var(--teal); --cs: var(--teal-soft); }
   a.tool.filter { --c: var(--rose); --cs: var(--rose-soft); }
   a.tool.mobile { --c: var(--purple); --cs: var(--purple-soft); }
   a.tool.rate { --c: #0e7490; --cs: rgba(14,116,144,.14); }
@@ -93,7 +94,7 @@
   <header class="top">
     <div class="wrap">
       <h1>SGY工具箱</h1>
-      <p class="sub">流水號核對、陳報單登記、破獲移轉卷登記、流水號管制表、破獲率試算（含手機版）、案件資料篩選，集中在這裡。選一個工具開始吧。</p>
+      <p class="sub">流水號核對、陳報單登記、破獲移轉卷登記、流水號管制表、破獲率試算（含手機版）、案件資料篩選、通聯費核銷，集中在這裡。選一個工具開始吧。</p>
       <span class="badge"><span class="dot"></span>檔案預設只在你的瀏覽器內處理，不會上傳</span>
     </div>
   </header>
@@ -146,6 +147,15 @@
           <div class="tags"><span>匯入 .xls</span><span>尚須輸入數</span><span>常用字句</span></div>
           <span class="go">開啟工具 →</span>
         </a>
+        <a class="tool claim" href="expense-claim.html" data-nav="expense-claim.html">
+          <span class="ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>
+          </span>
+          <h2>通聯費核銷</h2>
+          <p>依月份輸入各電信業者的通聯費，自動算年度餘額，並產生黏貼憑證用紙與動支經費請示單，可列印或匯出 Word。</p>
+          <div class="tags"><span>月份核銷</span><span>憑證列印</span><span>Firebase 存檔</span></div>
+          <span class="go">開啟工具 →</span>
+        </a>
         <a class="tool filter" href="case-report-filter.html" data-nav="case-report-filter.html">
           <span class="ico" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>
@@ -179,6 +189,7 @@
           <li>「流水號管制表」的匯出／匯入 Excel 需要連網載入元件；JSON 備份不需要。</li>
           <li>「破獲率試算」的資料同樣存在這台電腦的這個瀏覽器裡，請定期按「備份 JSON」；匯入系統報表 .xls 不需要連網。</li>
           <li>「破獲率（手機）」只能看、不能改，數字來自電腦版「破獲率試算」同步到雲端的資料，需要連網；要先在電腦版輸入過一次才有資料。</li>
+          <li>「通聯費核銷」的資料預設存在這台電腦的這個瀏覽器裡；在該頁「設定」貼上 Firebase 設定後會同步到 Firestore。列印時請在瀏覽器列印視窗把邊界設為「預設」、取消「頁首及頁尾」。</li>
           <li>右上角可以切換深色或淺色，所有工具頁面會使用同一個主題。</li>
         </ul>
       </section>

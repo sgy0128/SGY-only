@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>通聯費核銷</title>
+<style>
+:root{
+  --bg:#f4f5f7; --card:#fff; --ink:#1f2933; --mute:#6b7785; --line:#d9dee5;
+  --acc:#0f6b6b; --acc-ink:#fff; --warn:#b45309; --ok:#15803d; --bad:#b91c1c; --hi:#e6f2f2;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Microsoft JhengHei","微軟正黑體","PingFang TC",system-ui,sans-serif}
+header.top{background:var(--card);border-bottom:1px solid var(--line);padding:12px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;position:sticky;top:0;z-index:5}
+header.top h1{font-size:20px;margin:0 8px 0 0}
+.chip{font-size:12px;padding:3px 10px;border-radius:999px;background:#eef1f4;color:var(--mute)}
+.chip.ok{background:#e3f4e8;color:var(--ok)} .chip.warn{background:#fdf0dc;color:var(--warn)} .chip.bad{background:#fde4e4;color:var(--bad)}
+.sp{flex:1}
+main{max-width:1180px;margin:0 auto;padding:18px 16px 60px;display:grid;gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h2{font-size:16px;margin:0 0 12px}
+button,select,input{font:inherit}
+button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 14px;cursor:pointer;color:var(--ink)}
+button:hover{background:#f1f4f7}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)} button.pri:hover{background:#0b5757}
+select,input[type=text],input[type=number],textarea{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff;color:var(--ink)}
+.tblwrap{overflow-x:auto}
+table.grid{border-collapse:collapse;width:100%;min-width:900px;font-size:14px}
+table.grid th,table.grid td{border:1px solid var(--line);padding:4px 6px;text-align:right}
+table.grid th{background:#f0f3f6;text-align:center;font-weight:600}
+table.grid td.m{text-align:center;font-weight:600;cursor:pointer;background:#fafbfc;white-space:nowrap}
+table.grid tr.sel td{background:var(--hi)} table.grid tr.sel td.m{background:#cfe6e6}
+table.grid td input{width:88px;text-align:right;border:1px solid transparent;background:transparent;padding:4px 6px}
+table.grid td input:focus{border-color:var(--acc);background:#fff;outline:none}
+.neg{color:var(--bad)} .num{font-variant-numeric:tabular-nums}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-top:12px}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.kpi small{color:var(--mute);display:block} .kpi b{font-size:20px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.vlist{display:grid;gap:8px;margin:10px 0 14px}
+.vitem{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.vitem .nm{width:110px;font-weight:600} .vitem .amt{width:100px;text-align:right} .vitem .ds{color:var(--mute);font-size:13px}
+.hint{color:var(--mute);font-size:13px}
+#previewWrap{background:#8a929c;border-radius:10px;padding:16px;overflow:auto;max-height:80vh}
+.empty{color:#fff;text-align:center;padding:30px}
+dialog{border:1px solid var(--line);border-radius:14px;padding:20px;max-width:760px;width:94%}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+dialog h3{margin:0 0 10px}
+dialog label{display:block;font-size:13px;color:var(--mute);margin:10px 0 3px}
+dialog input[type=text],dialog input[type=number],dialog textarea{width:100%}
+dialog textarea{min-height:130px;font-family:Consolas,monospace;font-size:12px}
+.vrow{display:grid;grid-template-columns:90px 1fr;gap:6px 10px;border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px}
+.vrow label{margin:0;align-self:center}
+
+/* ===== 憑證版面 ===== */
+.sheet{background:#fff;margin:0 auto 16px;width:720px;padding:14px 12px;zoom:.9;box-shadow:0 1px 6px rgba(0,0,0,.3)}
+table.v{border-collapse:collapse;table-layout:fixed;width:686px;margin:0 auto;font-family:"標楷體","DFKai-SB","BiauKai","Kaiti TC",serif;font-size:13px;color:#000}
+table.v td{border:1px solid #000;padding:1px 3px;text-align:center;vertical-align:middle;overflow:hidden;line-height:1.25}
+table.v td.l{text-align:left} table.v td.r{text-align:right} table.v td.nb{border:none}
+table.v td.top{vertical-align:top} table.v td.dg{font-size:17px;padding:0}
+table.v td.ttl{font-size:18px;letter-spacing:.3em;font-weight:bold;border:none}
+table.v td.ttl2{font-size:16px;letter-spacing:.1em;font-weight:bold;border:none}
+table.v td.sm{font-size:12px}
+.pre{white-space:pre-line}
+
+@media print{
+  @page{size:A4 portrait;margin:6mm}
+  body{background:#fff}
+  .no-print{display:none!important}
+  main{display:block;padding:0;max-width:none}
+  .card{border:none;padding:0;background:none}
+  #previewWrap{background:none;padding:0;max-height:none;overflow:visible;border-radius:0}
+  .sheet{zoom:.97;margin:0;box-shadow:none;padding:0;width:auto;page-break-after:always;break-after:page}
+  .sheet:last-child{page-break-after:auto;break-after:auto}
+}
+</style>
+</head>
+<body>
+<header class="top no-print">
+  <h1>通聯費核銷</h1>
+  <label>民國 <select id="yearSel"></select> 年</label>
+  <span id="status" class="chip">載入中…</span>
+  <span class="sp"></span>
+  <button id="btnBackup">備份 / 匯入</button>
+  <button id="btnSettings">⚙ 設定</button>
+</header>
+
+<main>
+  <section class="card no-print">
+    <h2>年度核銷總表 <span class="hint">（直接輸入金額，點月份可切換下方憑證）</span></h2>
+    <div class="tblwrap"><table class="grid" id="grid"></table></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="row" style="margin-top:12px">
+      <button id="btnCsv">匯出年度總表 (CSV，可用 Excel 開啟)</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="no-print">
+      <h2 id="monthTitle">本月核銷憑證</h2>
+      <div class="vlist" id="vlist"></div>
+      <div class="row" style="margin-bottom:12px">
+        <label>填單日期 <input type="text" id="fillDate" placeholder="例：115年12月3日（可留空）" style="width:220px"></label>
+        <span class="sp"></span>
+        <button class="pri" id="btnPrint">🖨 列印勾選的憑證</button>
+        <button id="btnWord">匯出 Word (.doc)</button>
+      </div>
+      <p class="hint" style="margin:0 0 10px">下方預覽的內容可以直接點進去修改文字（例如品名、用途說明），列印的就是畫面上看到的樣子；重新勾選或改金額會重新產生。列印時瀏覽器「更多設定」請把邊界設為「預設」、取消「頁首及頁尾」，也可選「另存為 PDF」。</p>
+    </div>
+    <div id="previewWrap"><div id="sheets" contenteditable="true" spellcheck="false"></div></div>
+  </section>
+</main>
+
+<dialog id="dlgSettings">
+  <h3>設定</h3>
+  <label>年度預算（元）</label>
+  <input type="number" id="setBudget">
+  <div id="vendorSettings"></div>
+  <p class="hint">用途說明可用 {y} {m} 代入民國年與月份。</p>
+  <h3 style="margin-top:18px">Firebase 儲存</h3>
+  <p class="hint" style="margin:0">到 Firebase 主控台 → 專案設定 → 您的應用程式（網頁）→ 複製 firebaseConfig，整段貼在這裡。資料會存在 Firestore。未設定時只存在這台電腦的瀏覽器。</p>
+  <label>firebaseConfig（JSON 或 JavaScript 物件皆可）</label>
+  <textarea id="fbCfg" placeholder='{ apiKey: "...", authDomain: "...", projectId: "...", appId: "..." }'></textarea>
+  <div class="row"><label style="margin:0">集合</label><input type="text" id="fbCol" value="reimburse" style="width:140px">
+  <label style="margin:0">文件</label><input type="text" id="fbDoc" value="main" style="width:140px"></div>
+  <div class="row" style="margin-top:16px"><span class="sp"></span>
+    <button id="setCancel">取消</button><button class="pri" id="setSave">儲存並重新連線</button></div>
+</dialog>
+
+<dialog id="dlgBackup">
+  <h3>備份 / 匯入</h3>
+  <p class="hint">把全部資料存成一個 JSON 檔，或從備份檔還原（會覆蓋目前資料）。</p>
+  <div class="row"><button id="bkExport">下載備份檔</button>
+  <input type="file" id="bkFile" accept=".json,application/json"></div>
+  <div class="row" style="margin-top:16px"><span class="sp"></span><button id="bkClose">關閉</button></div>
+</dialog>
+
+<script>
+"use strict";
+/* ---------- 預設資料 ---------- */
+const SUBJ_A = "一般行政-業務費-偵辦刑事案件通聯費";
+const DEFAULT_VENDORS = [
+  {id:"zh",  name:"中華",   tpl:"中華電信偵辦案件調閱通聯費({y}年{m}月)",   item:"調閱通聯等資料", subj:SUBJ_A},
+  {id:"fe",  name:"遠傳",   tpl:"遠傳電信偵辦案件調閱通聯費({y}年{m}月)",   item:"調閱通聯等資料", subj:SUBJ_A},
+  {id:"tw",  name:"台哥大", tpl:"台灣大哥大偵辦案件調閱通聯費({y}年{m}月)", item:"調閱通聯等資料", subj:SUBJ_A},
+  {id:"tf",  name:"台固",   tpl:"偵辦案件向台灣固網調閱通話費 ({y}年{m}月)", item:"查詢行動電話",   subj:SUBJ_A},
+  {id:"nc",  name:"新世紀", tpl:"偵辦案件向新世紀資通調閱通話費({y}年{m}月)", item:"查詢地面電話",   subj:"一般行政-業務費-通訊費"}
+];
+const DEFAULT_STATE = {settings:{budget:360000, vendors:DEFAULT_VENDORS}, years:{}};
+const LS_STATE="hexiao_state_v1", LS_FB="hexiao_fbcfg_v1", LS_FBPATH="hexiao_fbpath_v1";
+
+let state = null, curYear = rocNow().y, curMonth = Math.max(1, rocNow().m-1) /* 預設上個月 */, included = {};
+let db=null, cloudOk=false, saveTimer=null;
+
+function rocNow(){const d=new Date();return {y:d.getFullYear()-1911,m:d.getMonth()+1}}
+const $ = id=>document.getElementById(id);
+const fmt = n=>Number(n).toLocaleString("en-US");
+const esc = s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+/* ---------- 狀態 ---------- */
+function normalize(s){
+  s = s && typeof s==="object" ? s : {};
+  s.settings = s.settings||{};
+  s.settings.budget = Number(s.settings.budget)||360000;
+  if(!Array.isArray(s.settings.vendors)||!s.settings.vendors.length) s.settings.vendors = JSON.parse(JSON.stringify(DEFAULT_VENDORS));
+  s.years = s.years||{};
+  return s;
+}
+function loadLocal(){
+  try{ return normalize(JSON.parse(localStorage.getItem(LS_STATE))) }catch(e){ return normalize(null) }
+}
+function yearData(y){ return state.years[y] || (state.years[y]={}) }
+function cell(y,m){ const yd=yearData(y); return yd[m] || (yd[m]={a:{},ding:0}) }
+function amt(y,m,vid){ const c=(state.years[y]||{})[m]; return c? Number(c.a?.[vid])||0 : 0 }
+function ding(y,m){ const c=(state.years[y]||{})[m]; return c? Number(c.ding)||0 : 0 }
+function monthTotal(y,m){ return state.settings.vendors.reduce((s,v)=>s+amt(y,m,v.id),0)+ding(y,m) }
+
+function setStatus(t,cls){ const e=$("status"); e.textContent=t; e.className="chip "+(cls||"") }
+function scheduleSave(){
+  try{ localStorage.setItem(LS_STATE, JSON.stringify(state)) }catch(e){}
+  if(!db||!cloudOk){ if(!db) setStatus("已存於本機","warn"); return }
+  setStatus("儲存中…");
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(async()=>{
+    try{ await docRef().set(JSON.parse(JSON.stringify(state))); setStatus("已同步 Firebase","ok") }
+    catch(e){ console.error(e); setStatus("Firebase 儲存失敗（已存本機）","bad") }
+  },700);
+}
+
+/* ---------- Firebase ---------- */
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error("載入失敗 "+src));document.head.appendChild(s)})}
+function parseCfg(txt){
+  txt=txt.trim().replace(/^(const|let|var)\s+\w+\s*=\s*/,"").replace(/;\s*$/,"");
+  try{return JSON.parse(txt)}catch(e){}
+  return (new Function("return ("+txt+")"))();
+}
+function fbPath(){ try{return JSON.parse(localStorage.getItem(LS_FBPATH))||{}}catch(e){return {}} }
+function docRef(){ const p=fbPath(); return db.collection(p.col||"reimburse").doc(p.doc||"main") }
+async function initFirebase(){
+  const raw=localStorage.getItem(LS_FB);
+  if(!raw){ setStatus("已存於本機（尚未設定 Firebase）","warn"); return }
+  try{
+    setStatus("連線 Firebase…");
+    const cfg=parseCfg(raw);
+    if(!window.firebase){
+      await loadScript("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js");
+      await loadScript("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js");
+    }
+    if(!firebase.apps.length) firebase.initializeApp(cfg);
+    db=firebase.firestore();
+    const snap=await docRef().get();
+    if(snap.exists){ state=normalize(snap.data()); try{localStorage.setItem(LS_STATE,JSON.stringify(state))}catch(e){} }
+    cloudOk=true;
+    if(!snap.exists) await docRef().set(JSON.parse(JSON.stringify(state)));
+    setStatus("已同步 Firebase","ok");
+  }catch(e){
+    console.error(e); db=null; cloudOk=false;
+    setStatus("Firebase 連線失敗，改存本機："+(e.code||e.message||e),"bad");
+  }
+}
+
+/* ---------- 年度總表 ---------- */
+function renderGrid(){
+  const V=state.settings.vendors, y=curYear;
+  let h="<thead><tr><th>月＼單位</th>"+V.map(v=>`<th>${esc(v.name)}</th>`).join("")+
+        "<th>即定</th><th>總額</th><th>月餘額</th><th>季總額</th><th>本季尚餘額度</th></tr></thead><tbody>";
+  for(let m=1;m<=12;m++){
+    h+=`<tr data-m="${m}" class="${m===curMonth?"sel":""}"><td class="m" data-pick="${m}">${m}月</td>`;
+    V.forEach(v=>{ const a=amt(y,m,v.id); h+=`<td><input type="number" inputmode="numeric" min="0" data-v="${v.id}" data-m="${m}" value="${a||""}"></td>` });
+    h+=`<td><input type="number" inputmode="numeric" min="0" data-v="__ding" data-m="${m}" value="${ding(y,m)||""}"></td>`;
+    h+=`<td class="num" id="t${m}"></td><td class="num" id="r${m}"></td>`;
+    if((m-1)%3===0) h+=`<td class="num" rowspan="3" id="q${Math.floor((m-1)/3)}"></td><td class="num" rowspan="3" id="qr${Math.floor((m-1)/3)}"></td>`;
+    h+="</tr>";
+  }
+  h+="</tbody>";
+  $("grid").innerHTML=h;
+  updateDerived();
+}
+function updateDerived(){
+  const y=curYear, B=state.settings.budget;
+  let used=0, filled=0;
+  for(let m=1;m<=12;m++){
+    const t=monthTotal(y,m); used+=t; if(t>0) filled++;
+    $("t"+m).textContent = t? fmt(t):"";
+    const r=B/12-t; const e=$("r"+m); e.textContent=fmt(Math.round(r)); e.className="num"+(r<0?" neg":"");
+  }
+  let remainSum=0;
+  for(let q=0;q<4;q++){
+    let s=0; for(let m=q*3+1;m<=q*3+3;m++) s+=monthTotal(y,m);
+    const r=B*0.25-s; remainSum+=r;
+    $("q"+q).textContent=fmt(s); const e=$("qr"+q); e.textContent=fmt(Math.round(r)); e.className="num"+(r<0?" neg":"");
+  }
+  const left=12-filled;
+  $("kpis").innerHTML=
+    `<div class="kpi"><small>已使用總額</small><b>${fmt(used)}</b></div>`+
+    `<div class="kpi"><small>尚存總額（年度預算 ${fmt(B)}）</small><b class="${remainSum<0?"neg":""}">${fmt(Math.round(remainSum))}</b></div>`+
+    `<div class="kpi"><small>剩餘 ${left} 個月平均可用</small><b>${left>0?fmt(Math.round(remainSum/left)):"—"}</b></div>`;
+}
+$("grid").addEventListener("input",e=>{
+  const t=e.target; if(t.tagName!=="INPUT") return;
+  const m=+t.dataset.m, v=t.dataset.v, n=Math.max(0,Math.round(Number(t.value)||0));
+  const c=cell(curYear,m);
+  if(v==="__ding") c.ding=n; else c.a[v]=n;
+  updateDerived(); scheduleSave();
+  if(m===curMonth){ clearTimeout(window.__pv); window.__pv=setTimeout(()=>{renderMonth()},350) }
+});
+$("grid").addEventListener("click",e=>{
+  const p=e.target.closest("[data-pick]"); if(!p) return;
+  curMonth=+p.dataset.pick; document.querySelectorAll("#grid tbody tr").forEach(r=>r.classList.toggle("sel",+r.dataset.m===curMonth));
+  renderMonth();
+});
+
+/* ---------- 本月核銷 / 憑證 ---------- */
+function monthVendors(){ return state.settings.vendors.filter(v=>amt(curYear,curMonth,v.id)>0) }
+function renderMonth(){
+  const y=curYear,m=curMonth, list=monthVendors();
+  $("monthTitle").textContent=`民國 ${y} 年 ${m} 月核銷憑證`;
+  const key=y+"-"+m; included[key]=included[key]||{};
+  $("fillDate").value=(state.years[y]&&state.years[y][m]&&state.years[y][m].date)||"";
+  $("vlist").innerHTML = list.length? list.map(v=>{
+    const on = included[key][v.id]!==false;
+    return `<label class="vitem"><input type="checkbox" data-inc="${v.id}" ${on?"checked":""}><span class="nm">${esc(v.name)}</span><span class="amt num">${fmt(amt(y,m,v.id))}</span><span class="ds">${esc(v.tpl.replace("{y}",y).replace("{m}",m))}</span></label>`;
+  }).join("") : `<div class="hint">這個月還沒有任何一家的金額，請在上方總表輸入。</div>`;
+  renderSheets();
+}
+function renderSheets(){
+  const y=curYear,m=curMonth,key=y+"-"+m;
+  const list=monthVendors().filter(v=>included[key]?.[v.id]!==false);
+  const date=$("fillDate").value;
+  $("sheets").innerHTML = list.length ? list.map(v=>voucher(v,y,m,amt(y,m,v.id),date)).join("") : `<div class="empty no-print">沒有勾選任何憑證</div>`;
+}
+$("vlist").addEventListener("change",e=>{
+  const id=e.target.dataset.inc; if(!id) return;
+  included[curYear+"-"+curMonth][id]=e.target.checked; renderSheets();
+});
+$("fillDate").addEventListener("input",()=>{ cell(curYear,curMonth).date=$("fillDate").value; scheduleSave(); renderSheets() });
+
+const COLS=[8.25,10.5,1.9,2,4,7.9,3.6,4.25,3.9,3.9,3.9,3.75,3.75,3.6,3.75,2.1,7.25,19.75];
+function voucher(v,y,m,amount,date){
+  const desc=esc(v.tpl.replace("{y}",y).replace("{m}",m));
+  const s=String(amount).padStart(9," ");
+  const dg=[...s].map(c=>`<td class="dg">${c.trim()}</td>`).join("");
+  const money=fmt(amount);
+  const dateTxt = date&&date.trim()? esc(date.trim()) : "　　　年　　月　　日";
+  const sigBlank = "&nbsp;";
+  return `<div class="sheet"><table class="v">
+<colgroup>${COLS.map(w=>`<col style="width:${Math.round(w*7)}px">`).join("")}</colgroup>
+<tr style="height:38px"><td class="ttl" colspan="18">新北市政府警察局土城分局黏貼憑證用紙</td></tr>
+<tr style="height:26px"><td class="r top" colspan="10" rowspan="3">受款人：</td><td class="l" colspan="8">發票（或收據）開立廠商</td></tr>
+<tr style="height:26px"><td class="l" colspan="8">詳如受款人清單</td></tr>
+<tr style="height:26px"><td class="l" colspan="8">扣抵罰賠款　　　　　元</td></tr>
+<tr style="height:26px"><td colspan="2">簽證編號</td><td colspan="4">${sigBlank}</td><td colspan="4">${sigBlank}</td><td class="l" colspan="8">零用金付訖　　年　　月　　日</td></tr>
+<tr style="height:26px"><td colspan="2" class="sm">傳票(付款憑單)編號</td><td colspan="4">${sigBlank}</td><td colspan="4">${sigBlank}</td><td class="l" colspan="8">其他（請列舉並標示金額）</td></tr>
+<tr style="height:22px"><td rowspan="3">憑證<br>編號</td><td>預算年度</td><td colspan="4">${y}</td><td colspan="9">金　　　額</td><td colspan="3" rowspan="3">用 途 說 明</td></tr>
+<tr style="height:30px"><td colspan="5">預 算 科 目</td><td rowspan="2" class="sm">億</td><td rowspan="2" class="sm">千<br>萬</td><td rowspan="2" class="sm">百<br>萬</td><td rowspan="2" class="sm">十<br>萬</td><td rowspan="2" class="sm">萬</td><td rowspan="2" class="sm">千</td><td rowspan="2" class="sm">百</td><td rowspan="2" class="sm">十</td><td rowspan="2" class="sm">元</td></tr>
+<tr style="height:18px"><td>工作計畫</td><td colspan="4">用途別</td></tr>
+<tr style="height:70px"><td>1</td><td colspan="5" class="sm">${esc(v.subj)}</td>${dg}<td colspan="3" class="l sm">${desc}</td></tr>
+<tr style="height:18px"><td>&nbsp;</td><td colspan="17">&nbsp;</td></tr>
+<tr style="height:44px"><td colspan="2">經辦單位</td><td colspan="5">驗收或證明單位</td><td colspan="5">會辦單位</td><td colspan="5">會計單位</td><td class="sm">機 關 長 官<br>或授權代簽人</td></tr>
+<tr style="height:160px"><td colspan="2">&nbsp;</td><td colspan="5">&nbsp;</td><td colspan="5" class="l top pre">保管人：
+
+
+財物登記：
+
+
+所得登記：</td><td colspan="5">&nbsp;</td><td>&nbsp;</td></tr>
+<tr style="height:22px"><td class="nb l" colspan="18">　經手人請於憑證黏貼處背面加蓋騎縫章</td></tr>
+<tr style="height:34px"><td class="ttl2" colspan="18">新北市政府警察局動支經費請示(修)單</td></tr>
+<tr style="height:20px"><td class="nb l" colspan="18">填單日期：${dateTxt}</td></tr>
+<tr style="height:22px"><td colspan="2" rowspan="2">品　　名</td><td colspan="4" rowspan="2">規格或廠牌</td><td colspan="2" rowspan="2" class="sm">請購<br>數量</td><td rowspan="2">單位</td><td colspan="7">最 低 估 計 價 格</td><td colspan="2" rowspan="2">用 途 說 明</td></tr>
+<tr style="height:22px"><td colspan="2">單價</td><td colspan="5">總 價</td></tr>
+<tr style="height:33px"><td colspan="2">${esc(v.item)}</td><td colspan="4">&nbsp;</td><td colspan="2">&nbsp;</td><td>1</td><td colspan="2">${money}</td><td colspan="5">${money}</td><td colspan="2" rowspan="5">本款支出確為<br>本案費用支出</td></tr>
+<tr style="height:33px"><td colspan="2">&nbsp;</td><td colspan="4">&nbsp;</td><td colspan="2">&nbsp;</td><td>&nbsp;</td><td colspan="2">&nbsp;</td><td colspan="5">&nbsp;</td></tr>
+<tr style="height:33px"><td colspan="2">&nbsp;</td><td colspan="4">&nbsp;</td><td colspan="2">&nbsp;</td><td>&nbsp;</td><td colspan="2">&nbsp;</td><td colspan="5">&nbsp;</td></tr>
+<tr style="height:33px"><td colspan="2">&nbsp;</td><td colspan="4">&nbsp;</td><td colspan="2">&nbsp;</td><td>&nbsp;</td><td colspan="2">&nbsp;</td><td colspan="5">&nbsp;</td></tr>
+<tr style="height:33px"><td colspan="2">合　　計</td><td colspan="9">&nbsp;</td><td colspan="5">${money}</td></tr>
+<tr style="height:14px"><td class="nb" colspan="18"></td></tr>
+<tr style="height:42px"><td colspan="2">請購單位</td><td colspan="5" class="sm">經辦採購單位<br>估價結果</td><td colspan="5">會辦單位</td><td colspan="5">會計單位</td><td class="sm">機 關 長 官<br>或授權代簽人</td></tr>
+<tr style="height:42px"><td colspan="2" rowspan="2">&nbsp;</td><td colspan="5" rowspan="4">&nbsp;</td><td colspan="5" rowspan="4">&nbsp;</td><td colspan="5" rowspan="4">&nbsp;</td><td rowspan="4">&nbsp;</td></tr>
+<tr style="height:82px"></tr>
+<tr style="height:34px"><td colspan="2" class="sm">經費來源<br>科目名稱(工作計畫)</td></tr>
+<tr style="height:45px"><td colspan="2">&nbsp;</td></tr>
+</table></div>`;
+}
+
+/* ---------- 列印 / 匯出 ---------- */
+$("btnPrint").onclick=()=>{
+  if(!$("sheets").querySelector(".sheet")){alert("沒有可列印的憑證");return}
+  window.print();
+};
+$("btnWord").onclick=()=>{
+  const sheets=[...$("sheets").querySelectorAll(".sheet")];
+  if(!sheets.length){alert("沒有可匯出的憑證");return}
+  const css=`@page{size:A4;margin:1cm}body{font-family:"標楷體","DFKai-SB",serif}
+table{border-collapse:collapse;table-layout:fixed;width:686px}
+td{border:1px solid #000;padding:1px 3px;text-align:center;vertical-align:middle;font-size:10pt;line-height:1.2}
+td.l{text-align:left}td.r{text-align:right}td.nb{border:none}td.ttl{border:none;font-size:14pt;font-weight:bold;letter-spacing:3px}
+td.ttl2{border:none;font-size:12pt;font-weight:bold}td.dg{font-size:13pt;padding:0}td.top{vertical-align:top}.pre{white-space:pre-line}`;
+  const body=sheets.map((s,i)=>`<div ${i?'style="page-break-before:always"':""}>${s.innerHTML}</div>`).join("");
+  const html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>憑證</title><style>${css}</style></head><body>${body}</body></html>`;
+  download(`${curYear}年${curMonth}月通聯費憑證.doc`, "﻿"+html, "application/msword");
+};
+$("btnCsv").onclick=()=>{
+  const V=state.settings.vendors,y=curYear,B=state.settings.budget;
+  const rows=[["月＼單位",...V.map(v=>v.name),"即定","總額","月餘額"]];
+  for(let m=1;m<=12;m++){const t=monthTotal(y,m);rows.push([m+"月",...V.map(v=>amt(y,m,v.id)||""),ding(y,m)||"",t||"",Math.round(B/12-t)])}
+  download(`${y}年通聯費核銷總表.csv`,"﻿"+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\r\n"),"text/csv");
+};
+function download(name,text,type){
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type:type+";charset=utf-8"})); a.download=name;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
+}
+
+/* ---------- 設定 / 備份 ---------- */
+$("btnSettings").onclick=()=>{
+  const S=state.settings; $("setBudget").value=S.budget;
+  $("vendorSettings").innerHTML=S.vendors.map((v,i)=>`<div class="vrow">
+    <label>名稱</label><input type="text" data-i="${i}" data-k="name" value="${esc(v.name)}">
+    <label>用途說明</label><input type="text" data-i="${i}" data-k="tpl" value="${esc(v.tpl)}">
+    <label>品名</label><input type="text" data-i="${i}" data-k="item" value="${esc(v.item)}">
+    <label>預算科目</label><input type="text" data-i="${i}" data-k="subj" value="${esc(v.subj)}"></div>`).join("");
+  $("fbCfg").value=localStorage.getItem(LS_FB)||"";
+  const p=fbPath(); $("fbCol").value=p.col||"reimburse"; $("fbDoc").value=p.doc||"main";
+  $("dlgSettings").showModal();
+};
+$("setCancel").onclick=()=>$("dlgSettings").close();
+$("setSave").onclick=async()=>{
+  state.settings.budget=Number($("setBudget").value)||360000;
+  document.querySelectorAll("#vendorSettings input").forEach(i=>{ state.settings.vendors[+i.dataset.i][i.dataset.k]=i.value });
+  const cfg=$("fbCfg").value.trim();
+  try{ if(cfg){parseCfg(cfg); localStorage.setItem(LS_FB,cfg)} else localStorage.removeItem(LS_FB) }
+  catch(e){ alert("firebaseConfig 格式無法解析，請確認貼的是完整的 { ... }"); return }
+  localStorage.setItem(LS_FBPATH,JSON.stringify({col:$("fbCol").value.trim()||"reimburse",doc:$("fbDoc").value.trim()||"main"}));
+  $("dlgSettings").close();
+  try{localStorage.setItem(LS_STATE,JSON.stringify(state))}catch(e){}
+  db=null; cloudOk=false;
+  await initFirebase();
+  if(cloudOk) scheduleSave();
+  renderGrid(); renderMonth();
+};
+$("btnBackup").onclick=()=>$("dlgBackup").showModal();
+$("bkClose").onclick=()=>$("dlgBackup").close();
+$("bkExport").onclick=()=>download("通聯費核銷備份.json",JSON.stringify(state,null,1),"application/json");
+$("bkFile").onchange=async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  try{ const s=normalize(JSON.parse(await f.text())); if(!confirm("要用備份檔覆蓋目前所有資料嗎？")) return;
+    state=s; scheduleSave(); $("dlgBackup").close(); renderGrid(); renderMonth(); fillYears() }
+  catch(err){ alert("備份檔無法讀取") }
+  e.target.value="";
+};
+
+/* ---------- 年份 ---------- */
+function fillYears(){
+  const now=rocNow().y, set=new Set([now-1,now,now+1,...Object.keys(state.years).map(Number)]);
+  $("yearSel").innerHTML=[...set].sort((a,b)=>b-a).map(y=>`<option value="${y}" ${y===curYear?"selected":""}>${y}</option>`).join("");
+}
+$("yearSel").onchange=e=>{ curYear=+e.target.value; renderGrid(); renderMonth() };
+
+/* ---------- 啟動 ---------- */
+(async function(){
+  state=loadLocal(); fillYears(); renderGrid(); renderMonth();
+  await initFirebase();
+  fillYears(); renderGrid(); renderMonth();
+})();
+</script>
+</body>
+</html>
