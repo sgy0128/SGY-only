@@ -74,7 +74,7 @@ table.v{border-collapse:collapse;table-layout:fixed;font-family:"標楷體","DFK
 table.v td{padding:0 2px;overflow:hidden;line-height:1.15;border:0 solid #000}
 @media print{
   :root,:root[data-theme="dark"]{color-scheme:light;--bg:#fff}
-  @page{size:A4 portrait;margin:6mm}
+  @page{size:A4 portrait;margin:9.9mm 7.1mm}
   html,body{background:#fff!important;color:#000}
   .no-print{display:none!important}
   main{display:block;padding:0;max-width:none}
@@ -322,23 +322,25 @@ function layout(v,y,m,amount,date){
   const NC=SPEC.nc, rows=keys.map(k=>({h:k==="top"?14:k==="dot"?11:SPEC.rows[k]}));
   const grid=keys.map(()=>Array(NC).fill(null));
   keys.forEach((k,i)=>{ for(let c=0;c<NC;c++){
-    if(k==="top"||k==="dot") grid[i][c]={fs:k==="top"?9:8,h:7,v:1,bd:k==="top"?[0,0,0,4]:null};
+    if(k==="top"||k==="dot") grid[i][c]={fs:k==="top"?9:8,h:k==="top"?7:2,v:1,bd:k==="top"?[0,0,0,4]:null};
     else grid[i][c]=JSON.parse(JSON.stringify(SPEC.cells[k+","+c]));
   }});
   const merges=SPEC.merges.map(([a,c,b,d])=>[idx[a],c,idx[b],d]);
-  merges.push([0,0,0,NC-1],[idx.dot,0,idx.dot,NC-1],[idx[4],10,idx[4],NC-1],[idx[4],7,idx[4],8]);
+  merges.push([0,4,0,15],[idx[4],10,idx[4],NC-1],[idx[4],7,idx[4],8]);
+  [[0,1],[2,6],[7,11],[12,16],[17,17]].forEach(([a,b])=>{ if(b>a) merges.push([idx.dot,a,idx.dot,b]) });
+  rows[idx[19]].h=SPEC.rows[19]-9; rows[idx.dot].h=9;
   const set=(r,c,o)=>Object.assign(grid[idx[r]][c],o);
-  grid[0][0].t="裝　　　　　　　　　　訂　　　　　　　　　　線";
-  grid[idx.dot][0].t="憑　　證　　黏　　貼　　處";
+  grid[0][4].t="裝　訂　線";
+  [[0,"憑"],[2,"證"],[7,"黏"],[12,"貼"],[17,"處"]].forEach(([c,t])=>{grid[idx.dot][c].t=t});
   // 右側勾選框（原檔是圖形物件，這裡用字元代替，可在預覽中直接改成 ☑ / ☐）
-  [4,5,6,7,8].forEach((r,i)=>set(r,9,{t:i===0?"☑":"☐",h:2,v:1,fs:12}));
+  [4,5,6,7,8].forEach((r,i)=>set(r,9,{t:i===4?"☑":"☐",h:2,v:1,fs:16}));
   set(4,7,{h:3,v:1});
   // 可變欄位
   set(12,0,{t:"1"}); set(12,1,{t:v.subj});
   const s9=String(amount).padStart(9," ");
   for(let i=0;i<9;i++) set(12,6+i,{t:s9[i].trim(),fs:14,h:2,v:1});
   set(12,15,{t:v.tpl.replace("{y}",y).replace("{m}",m)});
-  set(22,0,{t:"填單日期："+(date&&date.trim()?date.trim():"　　　年　　月　　日"),h:1});
+  if(date&&date.trim()) set(22,0,{t:"填單日期："+date.trim(),h:1});
   set(25,0,{t:v.item}); set(25,8,{t:"1"});
   set(25,9,{n:amount}); set(25,11,{n:amount}); set(29,11,{n:amount});
   return {cols:SPEC.cols,rows,grid,merges,idx};
@@ -379,7 +381,7 @@ function sheetHtml(L){
     }
     body+="</tr>";
   });
-  document.documentElement.style.setProperty("--pz",String(Math.min(1,748/W,1060/H)*0.98));
+  document.documentElement.style.setProperty("--pz",String(Math.min(1,740/W,1047/H)*0.99));
   return `<div class="sheet"><table class="v" style="width:${W}px"><colgroup>${colg}</colgroup>${body}</table></div>`;
 }
 function voucher(v,y,m,amount,date){ return sheetHtml(layout(v,y,m,amount,date)) }
@@ -433,7 +435,7 @@ function buildXlsx(items){ // items: [{name, L}]
       rowsXml+=`<row r="${r+1}" ht="${row.h}" customHeight="1">${cx}</row>`;
     });
     const mg=L.merges.map(([r1,c1,r2,c2])=>`<mergeCell ref="${colName(c1)}${r1+1}:${colName(c2)}${r2+1}"/>`).join("");
-    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${colName(L.cols.length-1)}${L.rows.length}"/><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${L.cols.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rowsXml}</sheetData><mergeCells count="${L.merges.length}">${mg}</mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.4" right="0.4" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="1"/></worksheet>`;
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${colName(L.cols.length-1)}${L.rows.length}"/><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${L.cols.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rowsXml}</sheetData><mergeCells count="${L.merges.length}">${mg}</mergeCells><pageMargins left="0.28" right="0.28" top="0.39" bottom="0.39" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="1"/></worksheet>`;
   });
   const used=new Set(); const names=items.map(it=>{let n=String(it.name).replace(/[\[\]:*?\/\\]/g,"").slice(0,28)||"sheet",k=n,i=2;while(used.has(k))k=n+(i++);used.add(k);return k});
   const NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
