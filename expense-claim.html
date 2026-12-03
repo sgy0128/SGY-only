@@ -126,9 +126,8 @@ table.v .vl{position:absolute;left:0;display:flex;align-items:center;justify-con
         <button id="btnXlsx">匯出 Excel (.xlsx)</button>
       </div>
       <div class="row" style="margin-bottom:12px">
-        <label>草稿編號 <input type="text" id="draftNo" style="width:150px"></label>
-        <span class="hint">預設沿用範例檔的編號，匯入時若要另編請自行修改</span>
         <span class="sp"></span>
+        <button id="btnPrev">👁 預覽公文</button>
         <button class="pri" id="btnJson">匯出公文 JSON（簽）</button>
       </div>
       <p class="hint" style="margin:0 0 10px">下方預覽的內容可以直接點進去修改文字（例如品名、用途說明），列印的就是畫面上看到的樣子；重新勾選或改金額會重新產生。列印時瀏覽器「更多設定」請把邊界設為「預設」、取消「頁首及頁尾」，也可選「另存為 PDF」。</p>
@@ -151,6 +150,11 @@ table.v .vl{position:absolute;left:0;display:flex;align-items:center;justify-con
   <label style="margin:0">文件</label><input type="text" id="fbDoc" value="expense-claim" style="width:140px"></div>
   <div class="row" style="margin-top:16px"><span class="sp"></span>
     <button id="setCancel">取消</button><button class="pri" id="setSave">儲存並重新連線</button></div>
+</dialog>
+
+<dialog id="dlgDoc" style="max-width:900px">
+  <div class="row" style="margin-bottom:10px"><h3 style="margin:0">公文預覽</h3><span class="hint">依匯出的內容排版，實際分頁與字型以公文系統為準</span><span class="sp"></span><button id="docClose">關閉</button></div>
+  <div style="overflow:auto;max-height:76vh;background:#8a929c;border-radius:10px;padding:14px"><div id="docPaper"></div></div>
 </dialog>
 
 <dialog id="dlgBackup">
@@ -564,15 +568,35 @@ function buildDraft(){
   const pd=root.querySelector('[data-speed-id="PublishDocDate"]');
   pd.setAttribute("data-speed-value",now.toDateString());
   const lb=pd.querySelector("label"); if(lb) lb.textContent=`中華民國${now.getFullYear()-1911}年${now.getMonth()+1}月${now.getDate()}日`;
-  const out=Object.assign({},DRAFT_TPL,{DraftNumber:$("draftNo").value.trim(),Subject:subject,Description:desc,PublishDate:now.toDateString(),PageContent:root.outerHTML});
-  return {json:JSON.stringify(out),subject,no:out.DraftNumber};
+  const out=Object.assign({},DRAFT_TPL,{DraftNumber:"",Subject:subject,Description:desc,PublishDate:now.toDateString(),PageContent:root.outerHTML});
+  return {json:JSON.stringify(out),subject,lab,root,top,months,now};
 }
-$("draftNo").value=DRAFT_TPL.DraftNumber;
+$("docClose").onclick=()=>$("dlgDoc").close();
+$("btnPrev").onclick=()=>{
+  const d=buildDraft(); if(!d){alert("選取的月份還沒有任何金額");return}
+  const g=id=>{const e=d.root.querySelector('[data-speed-id="'+id+'"]'); return e?e.textContent.trim():""};
+  const ci=[...d.root.querySelectorAll('[data-speed-id="ContactInfo"] > div')].map(e=>(e.dataset.speedLabel||"")+e.textContent.trim());
+  const row=(ind,lab,w,t)=>`<div style="display:flex;padding-left:${ind}em"><span style="flex:none;width:${w}em">${esc(lab)}</span><span style="flex:1">${esc(t)}</span></div>`;
+  let body=row(0,"主旨：",3,d.subject)+row(0,"說明：",3,"");
+  body+=row(1,"一、",2,d.top[0])+row(1,"二、",2,d.top[1]);
+  d.months.forEach((o,i)=>{ body+=row(2,"("+cnNum(i+1)+")",2.6,o.head.replace(/^\([^)]*\)/,""));
+    o.items.forEach(t=>{ const m=t.match(/^([０-９]+、)(.*)$/); body+=row(4.6,m[1],2,m[2]) }) });
+  body+=row(0,"擬辦：",3,g("Proposition"));
+  $("docPaper").innerHTML=`<div style="width:794px;min-height:1000px;background:#fff;color:#000;margin:0 auto;padding:40px 66px 40px;position:relative;font:16px/1.6 '標楷體','DFKai-SB','BiauKai','Kaiti TC',serif">
+    <div style="margin-left:55%;font-size:16px;line-height:1.5">檔　號：${esc(g("FileNumber"))}<br>保存年限：${esc(g("RetentionPeriod"))}</div>
+    <div style="margin-top:10px;display:flex;gap:10px"><div style="font-size:27px;line-height:1;margin-top:6px">簽</div>
+      <div style="flex:1"><div style="display:flex;justify-content:space-between;gap:12px"><div>日期：中華民國${d.now.getFullYear()-1911}年${d.now.getMonth()+1}月${d.now.getDate()}日<br>單位：${esc(g("Unit"))}</div><div style="width:46%">${ci.map(esc).join("<br>")}</div></div>
+      <div style="margin-top:4px">附件：${esc(g("Attachment"))}</div></div></div>
+    <div style="margin-top:22px;font-size:21px;line-height:1.75">${body}</div>
+    <div style="margin-top:150px;font-size:16px">會辦單位：${esc(g("UnitOfCounteraction"))}</div>
+    <div style="position:absolute;bottom:18px;left:0;right:0;text-align:center;font-size:14px">第1頁　共1頁</div></div>`;
+  $("dlgDoc").showModal();
+};
 $("btnJson").onclick=()=>{
   const d=buildDraft(); if(!d){alert("選取的月份還沒有任何金額");return}
   const miss=selM().filter(m=>monthTotal(curYear,m)>0&&!(((state.years[curYear]||{})[m]||{}).vno));
   if(miss.length&&!confirm(miss.join("、")+"月還沒填簽證編號，說明裡會少掉「(簽證編號…)」。仍要匯出嗎？")) return;
-  download(`${d.no}_簽(機關用)-簽1.json`,d.json,"application/json");
+  download(`${curYear}年${d.lab}月通訊監察費核銷簽.json`,d.json,"application/json");
 };
 
 /* ---------- 設定 / 備份 ---------- */
