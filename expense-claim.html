@@ -72,6 +72,7 @@ dialog textarea{min-height:130px;font-family:Consolas,monospace;font-size:12px}
 .sheet{background:#fff;margin:0 auto 16px;width:max-content;padding:14px 12px;zoom:.9;box-shadow:0 1px 6px rgba(0,0,0,.3)}
 table.v{border-collapse:collapse;table-layout:fixed;font-family:"標楷體","DFKai-SB","BiauKai","Kaiti TC",serif;color:#000;background:#fff}
 table.v td{padding:0 2px;overflow:hidden;line-height:1.15;border:0 solid #000}
+table.v .vl{position:absolute;left:0;display:flex;align-items:center;justify-content:center;font-weight:bold;line-height:1;white-space:nowrap;color:#000;pointer-events:none}
 @media print{
   :root,:root[data-theme="dark"]{color-scheme:light;--bg:#fff}
   @page{size:A4 portrait;margin:9.9mm 7.1mm}
@@ -316,22 +317,33 @@ const BD_CSS={1:"1px solid #000",2:"2px solid #000",3:"1px dashed #000",4:"1px d
 const BD_X={1:"thin",2:"medium",3:"dashed",4:"dotted",5:"thick",6:"double",7:"hair"};
 
 /* 依原 Excel（遠傳那張）建立一張憑證的版面；網頁預覽與 Excel 匯出共用 */
+const LBL_FS=11, LBL_H=16, LBL_PUSH=7; // 標籤字級(pt)、文字方塊高度(pt)、虛線下方多留的高度(pt)
 function layout(v,y,m,amount,date){
   const keys=["top"]; for(let r=3;r<=19;r++) keys.push(r); keys.push("dot"); for(let r=20;r<SPEC.r1;r++) keys.push(r);
   const idx={}; keys.forEach((k,i)=>idx[k]=i);
   const NC=SPEC.nc, rows=keys.map(k=>({h:k==="top"?14:k==="dot"?11:SPEC.rows[k]}));
   const grid=keys.map(()=>Array(NC).fill(null));
   keys.forEach((k,i)=>{ for(let c=0;c<NC;c++){
-    if(k==="top"||k==="dot") grid[i][c]={fs:k==="top"?9:8,h:k==="top"?7:2,v:1,bd:k==="top"?[0,0,0,4]:null};
+    if(k==="top"||k==="dot") grid[i][c]={fs:k==="top"?9:8,h:k==="top"?7:2,v:2,bd:k==="top"?[0,0,0,4]:null};
     else grid[i][c]=JSON.parse(JSON.stringify(SPEC.cells[k+","+c]));
   }});
   const merges=SPEC.merges.map(([a,c,b,d])=>[idx[a],c,idx[b],d]);
-  merges.push([0,4,0,15],[idx[4],10,idx[4],NC-1],[idx[4],7,idx[4],8]);
-  [[0,1],[2,6],[7,11],[12,16],[17,17]].forEach(([a,b])=>{ if(b>a) merges.push([idx.dot,a,idx.dot,b]) });
-  rows[idx[19]].h=SPEC.rows[19]-9; rows[idx.dot].h=9;
+  merges.push([idx[4],10,idx[4],NC-1],[idx[4],7,idx[4],8]);
+  rows[idx[19]].h=SPEC.rows[19]-9-LBL_PUSH; rows[idx.dot].h=9; rows[idx[20]].h=SPEC.rows[20]+LBL_PUSH; // 虛線下方多留一點，讓壓線的字不碰到「經手人請於…」那行
+  // 虛線改畫在「憑證黏貼處」字的下方：簽名欄多延伸一小列，字坐在線上
+  for(let c=0;c<NC;c++){
+    const g19=grid[idx[19]][c], b=g19.bd||[0,0,0,0];
+    grid[idx.dot][c].bd=[b[0],b[1],0,4];
+    g19.bd=[b[0],b[1],b[2],0];
+    const g20=grid[idx[20]][c]; if(g20.bd) g20.bd=[g20.bd[0],g20.bd[1],0,g20.bd[3]];
+  }
   const set=(r,c,o)=>Object.assign(grid[idx[r]][c],o);
-  grid[0][4].t="裝　訂　線";
-  [[0,"憑"],[2,"證"],[7,"黏"],[12,"貼"],[17,"處"]].forEach(([c,t])=>{grid[idx.dot][c].t=t});
+  // 「裝訂線」「憑證黏貼處」：原檔是浮在虛線上的文字，字的正中央就是那條線。
+  // 儲存格文字沒辦法跨在框線上，所以記成標籤（c1~c2 = 字置中的欄範圍，row = 虛線在哪一列的下緣）；
+  // 網頁預覽用絕對定位、匯出 Excel 用文字方塊，兩邊都是「垂直中心 = 虛線」
+  const labels=[];
+  [["裝",1,2],["訂",9,9],["線",16,17]].forEach(([t,c1,c2])=>labels.push({t,c1,c2,row:0,fs:LBL_FS}));
+  [["憑",0,1],["證",2,6],["黏",7,11],["貼",12,16],["處",17,17]].forEach(([t,c1,c2])=>labels.push({t,c1,c2,row:idx.dot,fs:LBL_FS}));
   // 右側勾選框（原檔是圖形物件，這裡用字元代替，可在預覽中直接改成 ☑ / ☐）
   [4,5,6,7,8].forEach((r,i)=>set(r,9,{t:i===4?"☑":"☐",h:2,v:1,fs:16}));
   set(4,7,{h:3,v:1});
@@ -343,7 +355,7 @@ function layout(v,y,m,amount,date){
   if(date&&date.trim()) set(22,0,{t:"填單日期："+date.trim(),h:1});
   set(25,0,{t:v.item}); set(25,8,{t:"1"});
   set(25,9,{n:amount}); set(25,11,{n:amount}); set(29,11,{n:amount});
-  return {cols:SPEC.cols,rows,grid,merges,idx};
+  return {cols:SPEC.cols,rows,grid,merges,idx,labels};
 }
 function sheetHtml(L){
   const cov={},anch={};
@@ -369,6 +381,13 @@ function sheetHtml(L){
       const a=L.grid[r1][c1]||{}, bdl=(a.bd||[])[0]||0, bdt=(a.bd||[])[2]||0;
       const bdr=((L.grid[r1][c2]||{}).bd||[])[1]||0, bdb=((L.grid[r2][c1]||{}).bd||[])[3]||0;
       const txt=a.n!=null?fmt(a.n):(a.t||"");
+      const lbs=(L.labels||[]).filter(b=>b.row===r&&b.c1===c1);
+      let lbHtml="";
+      if(lbs.length){
+        const hpt=LBL_H*1.3333;
+        lbHtml=lbs.map(b=>{ let w=0; for(let k=b.c1;k<=b.c2;k++) w+=px(L.cols[k]);
+          return `<span class="vl" style="width:${w}px;height:${hpt}px;bottom:${-hpt/2}px;font-size:${hp(b.fs)}px">${esc(b.t)}</span>`; }).join("");
+      }
       const al={0:"left",1:"left",2:"center",3:"right",5:"justify",6:"center",7:"justify"}[a.h??0];
       const vl={0:"top",1:"middle",2:"bottom",3:"middle"}[a.v??2];
       let st=`font-size:${hp(a.fs||12)}px;text-align:${al};vertical-align:${vl};`;
@@ -377,7 +396,8 @@ function sheetHtml(L){
       st+=`white-space:${a.w?"pre-wrap":"pre"};`;
       if(bdl) st+="border-left:"+BD_CSS[bdl]+";"; if(bdt) st+="border-top:"+BD_CSS[bdt]+";";
       if(bdr) st+="border-right:"+BD_CSS[bdr]+";"; if(bdb) st+="border-bottom:"+BD_CSS[bdb]+";";
-      body+=`<td${c2>c1?` colspan="${c2-c1+1}"`:""}${r2>r1?` rowspan="${r2-r1+1}"`:""} style="${st}">${esc(txt)}</td>`;
+      if(lbHtml) st+="position:relative;overflow:visible;";
+      body+=`<td${c2>c1?` colspan="${c2-c1+1}"`:""}${r2>r1?` rowspan="${r2-r1+1}"`:""} style="${st}">${esc(txt)}${lbHtml}</td>`;
     }
     body+="</tr>";
   });
@@ -411,6 +431,12 @@ function zipStore(files){
 }
 const xe=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"");
 const colName=i=>String.fromCharCode(65+i);
+/* 文字方塊：左右 = c1~c2 欄的範圍（字置中），上下 = 虛線所在列的下緣 ± 半個方塊高（字的垂直中心正好壓在線上） */
+function drawingXml(L){
+  const LH=LBL_H/2, EMU=12700;
+  const sp=L.labels.map((b,i)=>`<xdr:twoCellAnchor editAs="oneCell"><xdr:from><xdr:col>${b.c1}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${b.row}</xdr:row><xdr:rowOff>${Math.round((L.rows[b.row].h-LH)*EMU)}</xdr:rowOff></xdr:from><xdr:to><xdr:col>${b.c2+1}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${b.row+1}</xdr:row><xdr:rowOff>${Math.round(LH*EMU)}</xdr:rowOff></xdr:to><xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="${i+2}" name="標籤 ${i+1}"/><xdr:cNvSpPr txBox="1"/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></xdr:spPr><xdr:txBody><a:bodyPr vertOverflow="overflow" horzOverflow="overflow" wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0" anchor="ctr"/><a:lstStyle/><a:p><a:pPr algn="ctr"/><a:r><a:rPr lang="zh-TW" altLang="en-US" sz="${b.fs*100}" b="1"><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="標楷體"/><a:ea typeface="標楷體"/><a:cs typeface="標楷體"/></a:rPr><a:t>${xe(b.t)}</a:t></a:r></a:p></xdr:txBody></xdr:sp><xdr:clientData/></xdr:twoCellAnchor>`).join("");
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">${sp}</xdr:wsDr>`;
+}
 function buildXlsx(items){ // items: [{name, L}]
   const fonts=[],fontIx={},borders=[],borderIx={},xfs=[],xfIx={};
   const font=(fs,b,u)=>{const k=[fs,b?1:0,u?1:0].join();if(!(k in fontIx)){fontIx[k]=fonts.length;fonts.push(`<font>${b?"<b/>":""}${u?"<u/>":""}<sz val="${fs}"/><name val="標楷體"/><family val="3"/><charset val="136"/></font>`)}return fontIx[k]};
@@ -435,17 +461,20 @@ function buildXlsx(items){ // items: [{name, L}]
       rowsXml+=`<row r="${r+1}" ht="${row.h}" customHeight="1">${cx}</row>`;
     });
     const mg=L.merges.map(([r1,c1,r2,c2])=>`<mergeCell ref="${colName(c1)}${r1+1}:${colName(c2)}${r2+1}"/>`).join("");
-    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${colName(L.cols.length-1)}${L.rows.length}"/><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${L.cols.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rowsXml}</sheetData><mergeCells count="${L.merges.length}">${mg}</mergeCells><pageMargins left="0.28" right="0.28" top="0.39" bottom="0.39" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="1"/></worksheet>`;
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${colName(L.cols.length-1)}${L.rows.length}"/><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${L.cols.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rowsXml}</sheetData><mergeCells count="${L.merges.length}">${mg}</mergeCells><pageMargins left="0.28" right="0.28" top="0.39" bottom="0.39" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="1"/>${L.labels&&L.labels.length?'<drawing r:id="rId1"/>':""}</worksheet>`;
   });
   const used=new Set(); const names=items.map(it=>{let n=String(it.name).replace(/[\[\]:*?\/\\]/g,"").slice(0,28)||"sheet",k=n,i=2;while(used.has(k))k=n+(i++);used.add(k);return k});
   const NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
   const files=[
-    {name:"[Content_Types].xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`},
+    {name:"[Content_Types].xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}${items.map((it,i)=>it.L.labels&&it.L.labels.length?`<Override PartName="/xl/drawings/drawing${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`:"").join("")}</Types>`},
     {name:"_rels/.rels",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
     {name:"xl/workbook.xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook ${NS} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>${names.map((n,i)=>`<sheet name="${xe(n)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets></workbook>`},
     {name:"xl/_rels/workbook.xml.rels",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
     {name:"xl/styles.xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet ${NS}><fonts count="${fonts.length}">${fonts.join("")}</fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="${borders.length}">${borders.join("")}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${xfs.length}">${xfs.join("")}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`},
-    ...sheets.map((x,i)=>({name:`xl/worksheets/sheet${i+1}.xml`,data:x}))
+    ...sheets.map((x,i)=>({name:`xl/worksheets/sheet${i+1}.xml`,data:x})),
+    ...items.flatMap(({L},i)=>L.labels&&L.labels.length?[
+      {name:`xl/worksheets/_rels/sheet${i+1}.xml.rels`,data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing${i+1}.xml"/></Relationships>`},
+      {name:`xl/drawings/drawing${i+1}.xml`,data:drawingXml(L)}]:[])
   ];
   return zipStore(files);
 }
