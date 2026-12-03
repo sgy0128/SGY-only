@@ -133,6 +133,7 @@ table.v .vl{position:absolute;left:0;display:flex;align-items:center;justify-con
       </div>
       <div class="row" style="margin-bottom:12px">
         <span class="sp"></span>
+        <button id="btnBudget" type="button" title="新北市政府預算處理平台，簽證編號從這裡取得">🔗 預算處理平台（取簽證編號）</button>
         <button id="btnPrev">👁 預覽公文</button>
         <button class="pri" id="btnJson">匯出公文 JSON（簽）</button>
       </div>
@@ -585,6 +586,7 @@ function buildDraft(){
   const out=Object.assign({},DRAFT_TPL,{DraftNumber:"",Subject:subject,Description:desc,PublishDate:now.toDateString(),PageContent:root.outerHTML});
   return {json:JSON.stringify(out),subject,lab,root,top,months,now};
 }
+$("btnBudget").onclick=()=>window.open("https://cbanew.dgbas.gov.tw/tavf/","_blank","noopener");
 $("docClose").onclick=()=>$("dlgDoc").close();
 $("btnPrev").onclick=()=>{
   const d=buildDraft(); if(!d){alert("選取的月份還沒有任何金額");return}
