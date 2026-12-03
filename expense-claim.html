@@ -140,8 +140,8 @@ table.v td.sm{font-size:12px}
   <p class="hint" style="margin:0">到 Firebase 主控台 → 專案設定 → 您的應用程式（網頁）→ 複製 firebaseConfig，整段貼在這裡。資料會存在 Firestore。未設定時只存在這台電腦的瀏覽器。</p>
   <label>firebaseConfig（JSON 或 JavaScript 物件皆可）</label>
   <textarea id="fbCfg" placeholder='{ apiKey: "...", authDomain: "...", projectId: "...", appId: "..." }'></textarea>
-  <div class="row"><label style="margin:0">集合</label><input type="text" id="fbCol" value="reimburse" style="width:140px">
-  <label style="margin:0">文件</label><input type="text" id="fbDoc" value="main" style="width:140px"></div>
+  <div class="row"><label style="margin:0">集合</label><input type="text" id="fbCol" value="sgy" style="width:140px">
+  <label style="margin:0">文件</label><input type="text" id="fbDoc" value="expense-claim" style="width:140px"></div>
   <div class="row" style="margin-top:16px"><span class="sp"></span>
     <button id="setCancel">取消</button><button class="pri" id="setSave">儲存並重新連線</button></div>
 </dialog>
@@ -214,7 +214,7 @@ function parseCfg(txt){
   return (new Function("return ("+txt+")"))();
 }
 function fbPath(){ try{return JSON.parse(localStorage.getItem(LS_FBPATH))||{}}catch(e){return {}} }
-function docRef(){ const p=fbPath(); return db.collection(p.col||"reimburse").doc(p.doc||"main") }
+function docRef(){ const p=fbPath(); return db.collection(p.col||"sgy").doc(p.doc||"expense-claim") }
 async function initFirebase(){
   const raw=localStorage.getItem(LS_FB);
   if(!raw){ setStatus("已存於本機（尚未設定 Firebase）","warn"); return }
@@ -399,7 +399,7 @@ $("btnSettings").onclick=()=>{
     <label>品名</label><input type="text" data-i="${i}" data-k="item" value="${esc(v.item)}">
     <label>預算科目</label><input type="text" data-i="${i}" data-k="subj" value="${esc(v.subj)}"></div>`).join("");
   $("fbCfg").value=localStorage.getItem(LS_FB)||"";
-  const p=fbPath(); $("fbCol").value=p.col||"reimburse"; $("fbDoc").value=p.doc||"main";
+  const p=fbPath(); $("fbCol").value=p.col||"sgy"; $("fbDoc").value=p.doc||"expense-claim";
   $("dlgSettings").showModal();
 };
 $("setCancel").onclick=()=>$("dlgSettings").close();
@@ -409,7 +409,7 @@ $("setSave").onclick=async()=>{
   const cfg=$("fbCfg").value.trim();
   try{ if(cfg){parseCfg(cfg); localStorage.setItem(LS_FB,cfg)} else localStorage.removeItem(LS_FB) }
   catch(e){ alert("firebaseConfig 格式無法解析，請確認貼的是完整的 { ... }"); return }
-  localStorage.setItem(LS_FBPATH,JSON.stringify({col:$("fbCol").value.trim()||"reimburse",doc:$("fbDoc").value.trim()||"main"}));
+  localStorage.setItem(LS_FBPATH,JSON.stringify({col:$("fbCol").value.trim()||"sgy",doc:$("fbDoc").value.trim()||"expense-claim"}));
   $("dlgSettings").close();
   try{localStorage.setItem(LS_STATE,JSON.stringify(state))}catch(e){}
   db=null; cloudOk=false;
