@@ -72,6 +72,10 @@ dialog textarea{min-height:130px;font-family:Consolas,monospace;font-size:12px}
 .sheet{background:#fff;margin:0 auto 16px;width:max-content;padding:14px 12px;zoom:.9;box-shadow:0 1px 6px rgba(0,0,0,.3)}
 table.v{border-collapse:collapse;table-layout:fixed;font-family:"標楷體","DFKai-SB","BiauKai","Kaiti TC",serif;color:#000;background:#fff}
 table.v td{padding:0 2px;overflow:hidden;line-height:1.15;border:0 solid #000}
+#mmChips{display:flex;flex-wrap:wrap;gap:6px}
+.mmc{border:1px solid var(--line);border-radius:999px;padding:3px 12px;cursor:pointer;background:var(--card);font-size:13px;user-select:none}
+.mmc.on{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)} .mmc.lock{cursor:default;opacity:.85} .mmc.empty{color:var(--mute);border-style:dashed}
+#vnoRow{display:flex;flex-wrap:wrap;gap:8px 18px;margin:10px 0}
 table.v .vl{position:absolute;left:0;display:flex;align-items:center;justify-content:center;font-weight:bold;line-height:1;white-space:nowrap;color:#000;pointer-events:none}
 @media print{
   :root,:root[data-theme="dark"]{color-scheme:light;--bg:#fff}
@@ -111,12 +115,21 @@ table.v .vl{position:absolute;left:0;display:flex;align-items:center;justify-con
   <section class="card">
     <div class="no-print">
       <h2 id="monthTitle">本月核銷憑證</h2>
+      <div style="margin:8px 0 2px"><b>一起核銷的月份</b> <span class="hint">（點月份可多選；金額會依廠商加總成一張憑證，用途說明的月份會變成「9、10月」）</span></div>
+      <div id="mmChips"></div>
       <div class="vlist" id="vlist"></div>
+      <div id="vnoRow"></div>
       <div class="row" style="margin-bottom:12px">
         <label>填單日期 <input type="text" id="fillDate" placeholder="例：115年12月3日（可留空）" style="width:220px"></label>
         <span class="sp"></span>
         <button class="pri" id="btnPrint">🖨 列印勾選的憑證</button>
         <button id="btnXlsx">匯出 Excel (.xlsx)</button>
+      </div>
+      <div class="row" style="margin-bottom:12px">
+        <label>草稿編號 <input type="text" id="draftNo" style="width:150px"></label>
+        <span class="hint">預設沿用範例檔的編號，匯入時若要另編請自行修改</span>
+        <span class="sp"></span>
+        <button class="pri" id="btnJson">匯出公文 JSON（簽）</button>
       </div>
       <p class="hint" style="margin:0 0 10px">下方預覽的內容可以直接點進去修改文字（例如品名、用途說明），列印的就是畫面上看到的樣子；重新勾選或改金額會重新產生。列印時瀏覽器「更多設定」請把邊界設為「預設」、取消「頁首及頁尾」，也可選「另存為 PDF」。</p>
     </div>
@@ -162,7 +175,7 @@ const DEFAULT_VENDORS = [
 const DEFAULT_STATE = {settings:{budget:360000, vendors:DEFAULT_VENDORS}, years:{}};
 const LS_STATE="hexiao_state_v1", LS_FB="hexiao_fbcfg_v1", LS_FBPATH="hexiao_fbpath_v1";
 
-let state = null, curYear = rocNow().y, curMonth = Math.max(1, rocNow().m-1) /* 預設上個月 */, included = {};
+let state = null, curYear = rocNow().y, curMonth = Math.max(1, rocNow().m-1) /* 預設上個月 */, included = {}, selMonths = [curMonth];
 let db=null, cloudOk=false, saveTimer=null;
 
 function rocNow(){const d=new Date();return {y:d.getFullYear()-1911,m:d.getMonth()+1}}
@@ -279,36 +292,55 @@ $("grid").addEventListener("input",e=>{
   const c=cell(curYear,m);
   if(v==="__ding") c.ding=n; else c.a[v]=n;
   updateDerived(); scheduleSave();
-  if(m===curMonth){ clearTimeout(window.__pv); window.__pv=setTimeout(()=>{renderMonth()},350) }
+  if(selM().includes(m)){ clearTimeout(window.__pv); window.__pv=setTimeout(()=>{renderMonth()},350) }
 });
 $("grid").addEventListener("click",e=>{
   const p=e.target.closest("[data-pick]"); if(!p) return;
-  curMonth=+p.dataset.pick; document.querySelectorAll("#grid tbody tr").forEach(r=>r.classList.toggle("sel",+r.dataset.m===curMonth));
+  curMonth=+p.dataset.pick; selMonths=[curMonth]; document.querySelectorAll("#grid tbody tr").forEach(r=>r.classList.toggle("sel",+r.dataset.m===curMonth));
   renderMonth();
 });
 
 /* ---------- 本月核銷 / 憑證 ---------- */
-function monthVendors(){ return state.settings.vendors.filter(v=>amt(curYear,curMonth,v.id)>0) }
+/* 一起核銷的月份：curMonth 一定包含在內，其餘由上方月份按鈕勾選 */
+function selM(){ const s=new Set(selMonths); s.add(curMonth); return [...s].sort((a,b)=>a-b) }
+const monthLabel=()=>selM().join("、");
+const selKey=()=>curYear+"-"+selM().join(",");
+const amtSel=vid=>selM().reduce((t,m)=>t+amt(curYear,m,vid),0);
+function monthVendors(){ return state.settings.vendors.filter(v=>amtSel(v.id)>0) }
+function renderChips(){
+  $("mmChips").innerHTML=Array.from({length:12},(_,i)=>i+1).map(m=>{
+    const has=monthTotal(curYear,m)>0, on=selM().includes(m);
+    return `<span class="mmc${on?" on":""}${m===curMonth?" lock":""}${has?"":" empty"}" data-mm="${m}">${m}月</span>`;
+  }).join("");
+  $("vnoRow").innerHTML=selM().filter(m=>state.settings.vendors.some(v=>amt(curYear,m,v.id)>0)).map(m=>
+    `<label class="hint">${m}月 簽證編號 <input type="text" data-vno="${m}" value="${esc(((state.years[curYear]||{})[m]||{}).vno||"")}" placeholder="例：558-115-0000044020" style="width:210px"></label>`).join("");
+}
+$("mmChips").addEventListener("click",e=>{
+  const c=e.target.closest("[data-mm]"); if(!c) return; const m=+c.dataset.mm; if(m===curMonth) return;
+  selMonths=selM().includes(m)?selM().filter(x=>x!==m):[...selM(),m]; renderMonth();
+});
+$("vnoRow").addEventListener("input",e=>{ const m=+e.target.dataset.vno; if(!m) return; cell(curYear,m).vno=e.target.value.trim(); scheduleSave() });
 function renderMonth(){
-  const y=curYear,m=curMonth, list=monthVendors();
-  $("monthTitle").textContent=`民國 ${y} 年 ${m} 月核銷憑證`;
-  const key=y+"-"+m; included[key]=included[key]||{};
+  const y=curYear,m=curMonth, list=monthVendors(), lab=monthLabel();
+  $("monthTitle").textContent=`民國 ${y} 年 ${lab} 月核銷憑證`;
+  const key=selKey(); included[key]=included[key]||{};
+  renderChips();
   $("fillDate").value=(state.years[y]&&state.years[y][m]&&state.years[y][m].date)||"";
   $("vlist").innerHTML = list.length? list.map(v=>{
     const on = included[key][v.id]!==false;
-    return `<label class="vitem"><input type="checkbox" data-inc="${v.id}" ${on?"checked":""}><span class="nm">${esc(v.name)}</span><span class="amt num">${fmt(amt(y,m,v.id))}</span><span class="ds">${esc(v.tpl.replace("{y}",y).replace("{m}",m))}</span></label>`;
+    return `<label class="vitem"><input type="checkbox" data-inc="${v.id}" ${on?"checked":""}><span class="nm">${esc(v.name)}</span><span class="amt num">${fmt(amtSel(v.id))}</span><span class="ds">${esc(v.tpl.replace("{y}",y).replace("{m}",lab))}</span></label>`;
   }).join("") : `<div class="hint">這個月還沒有任何一家的金額，請在上方總表輸入。</div>`;
   renderSheets();
 }
 function renderSheets(){
-  const y=curYear,m=curMonth,key=y+"-"+m;
+  const y=curYear,m=monthLabel(),key=selKey();
   const list=monthVendors().filter(v=>included[key]?.[v.id]!==false);
   const date=$("fillDate").value;
-  $("sheets").innerHTML = list.length ? list.map(v=>voucher(v,y,m,amt(y,m,v.id),date)).join("") : `<div class="empty no-print">沒有勾選任何憑證</div>`;
+  $("sheets").innerHTML = list.length ? list.map(v=>voucher(v,y,m,amtSel(v.id),date)).join("") : `<div class="empty no-print">沒有勾選任何憑證</div>`;
 }
 $("vlist").addEventListener("change",e=>{
   const id=e.target.dataset.inc; if(!id) return;
-  included[curYear+"-"+curMonth][id]=e.target.checked; renderSheets();
+  included[selKey()][id]=e.target.checked; renderSheets();
 });
 $("fillDate").addEventListener("input",()=>{ cell(curYear,curMonth).date=$("fillDate").value; scheduleSave(); renderSheets() });
 
@@ -480,10 +512,10 @@ function buildXlsx(items){ // items: [{name, L}]
 }
 const SHEET_NAME={zh:"中華",fe:"遠傳",tw:"台哥大",tf:"台灣固網",nc:"新世紀資通"};
 function exportXlsx(){
-  const y=curYear,m=curMonth,key=y+"-"+m, date=$("fillDate").value;
+  const y=curYear,m=monthLabel(),key=selKey(), date=$("fillDate").value;
   const list=monthVendors().filter(v=>included[key]?.[v.id]!==false);
   if(!list.length){alert("沒有可匯出的憑證");return}
-  const blob=buildXlsx(list.map(v=>({name:SHEET_NAME[v.id]||v.name,L:layout(v,y,m,amt(y,m,v.id),date)})));
+  const blob=buildXlsx(list.map(v=>({name:SHEET_NAME[v.id]||v.name,L:layout(v,y,m,amtSel(v.id),date)})));
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`${y}年${m}月通聯費憑證.xlsx`;
   document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
 }
@@ -498,6 +530,50 @@ function download(name,text,type){
   const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type:type+";charset=utf-8"})); a.download=name;
   document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
 }
+
+/* ---------- 匯出公文 JSON（簽）：以範例檔為底，換掉主旨、說明、日期 ---------- */
+const DRAFT_TPL={"Type": "Draft", "Seq": 1, "TabSeq": 1, "MaxSeq": 1, "DocNumber": "", "DraftNumber": "1152097399", "PageContent": "<div class=\"A4Portrait\" spellcheck=\"false\" data-speed-pagesize=\"A4\" data-speed-headerspacing=\"25\" data-speed-footerspacing=\"20\" data-speed-leftspacing=\"25\" data-speed-rightspacing=\"25\" data-speed-gutterlinespacing=\"12\" style=\"width: 793.7px;\"><div class=\"HeaderEditor\" style=\"height: 94.48px;\"><div data-speed-id=\"PropositionType\" data-speed-left=\"15\" data-speed-top=\"8\" data-speed-width=\"62\" data-speed-fontsize=\"14\" data-speed-control=\"PropositionType\" data-speed-placeholder=\"(請輸入擬辦方式)\" data-speed-label=\"(請輸入擬辦方式)\" class=\"noprint\" data-speed-value=\"\" style=\"position: absolute; font-weight: bold; left: 7.14286%; top: 30.23px; font-size: 1.17rem; width: 234.33px;\" data-speed=\"\"><\/div><div data-speed-id=\"ConditionOfEncryptionAndConfidentialDuration\" data-speed-left=\"25\" data-speed-top=\"20\" data-speed-label=\"密等：\" class=\"MarginLeft13for12pt\" data-speed-control=\"ConditionOfEncryptionAndConfidentialDuration\" data-speed-fontsize=\"12\" style=\"margin-bottom: 0.5rem; position: absolute; left: 11.9048%; top: 75.59px; font-size: 1rem;\" data-speed=\"\"><\/div><div data-speed-left=\"135\" data-speed-top=\"7\" data-speed-fontsize=\"12\" data-speed-width=\"45\" data-speed-datasource=\"ClassificationNumber\" style=\"position: absolute; word-break: break-all; left: 64.2857%; top: 26.45px; font-size: 1rem; width: 170.07px;\"><div data-speed-id=\"FileNumber\" data-speed-foldernumber=\"true\" data-speed-label=\"檔　　號：\" data-speed-require=\"檔號\" class=\"MarginLeft5for12pt\" data-speed-width=\"45\" data-speed-fontsize=\"12\" data-speed-format=\"{0}/{1}/{2}\" data-speed-control=\"ClassificationNumber\" style=\"margin-bottom: 0.5rem; font-size: 1rem; width: 170.07px;\" data-speed=\"\">115/210215/1<\/div><div data-speed-id=\"RetentionPeriod\" data-speed-label=\"保存年限：\" data-speed-require=\"保存年限\" class=\"MarginLeft5for12pt\" data-speed-width=\"45\" data-speed-fontsize=\"12\" data-speed-control=\"ClassificationNumber\" data-speed=\"\" style=\"font-size: 1rem; width: 170.07px;\">10年<\/div><\/div><\/div><div class=\"LeftEditor\" style=\"width: 94.48px;\"><br><\/div><div class=\"ContentEditor\" style=\"width: 604.74px;\"><div data-speed-left=\"117\" data-speed-top=\"30\" data-speed-width=\"88\" style=\"position: absolute; width: 332.59px; top: 18.89px; left: 55%;\"><div data-speed-id=\"ContactInfo\" data-speed-control=\"ContactInfo\" data-speed-fontsize=\"12\" data-speed-contactkeeponeitem=\"true\" data-speed-placeholder=\"(新增聯絡人資訊)\" style=\"word-break: break-all; font-size: 1rem;\" data-speed=\"\"><div data-speed-label=\"承辦人：\" data-speed-contactnotremove=\"true\" class=\"MarginLeft4for12pt\" data-speed=\"\">偵查佐 孫廣羽<\/div><div data-speed-label=\"電話：\" data-speed-contactnotremove=\"true\" class=\"MarginLeft5for12pt\" data-speed=\"\">(02)22666021 分機2810<\/div><\/div><\/div><div data-speed-id=\"FullName\" data-speed-top=\"27\" data-speed-width=\"10\" data-speed-fontsize=\"20\" style=\"text-align: left; margin-bottom: 1.5rem; position: absolute; font-size: 1.67rem; width: 37.79px; top: 7.55px;\" data-speed=\"\">簽<\/div><div data-speed-id=\"PublishDocDate\" data-speed-label=\"日期：\" data-speed-left=\"15\" data-speed-top=\"25\" data-speed-width=\"70\" class=\"MarginLeft3for12pt\" data-speed-fontsize=\"12\" style=\"position: absolute; margin-bottom: 0.5rem; font-size: 1rem; width: 264.56px; top: 0px; left: 7%;\" data-speed-control=\"datepicker\" data-speed-dateformat=\"中華民國{0}年{1}月{2}日\" data-speed-today=\"true\" data-speed-istwyear=\"true\" data-speed=\"\" data-speed-value=\"Thu Dec 03 2026\"><label for=\"gss-ks-datepicker\" style=\"width:90%\">中華民國115年12月3日<\/label><div style=\"display:none;font-size:1rem;\"><span class=\"k-widget k-datepicker\" style=\"\"><span class=\"k-picker-wrap k-state-default\"><input data-speed-dateformat=\"中華民國{0}年{1}月{2}日\" data-role=\"bestdatepicker\" data-speed-control=\"datepicker\" data-is_tw_year=\"true\" data-val-date=\"The field SpeedDateTime must be a date.\" data-val-required=\"SpeedDateTime 欄位是必要項。\" type=\"text\" class=\"k-input\" role=\"combobox\" aria-expanded=\"false\" aria-haspopup=\"grid\" autocomplete=\"off\" aria-disabled=\"false\" aria-readonly=\"false\" placeholder=\"YYY/MM/DD\" hasbind=\"true\" style=\"width: 100%;\"><span unselectable=\"on\" class=\"k-select\" aria-label=\"select\" role=\"button\"><span class=\"k-icon k-i-calendar\"><\/span><\/span><\/span><\/span><\/div><\/div><div data-speed-id=\"Unit\" data-speed-left=\"15\" data-speed-width=\"58\" data-speed-fontsize=\"12\" data-speed-before=\"單位：\" contenteditable=\"true\" class=\"MarginLeft3for12pt\" style=\"word-break: break-all; text-align: left; position: relative; margin-top: 20px; font-size: 1rem; width: 219.21px; left: 7%;\" data-speed=\"\">偵查隊<\/div>   <div data-speed-id=\"Attachment\" data-speed-label=\"附件：\" data-speed-left=\"16\" data-speed-width=\"120\" data-speed-fontsize=\"12\" contenteditable=\"true\" class=\"MarginLeft3for12pt\" style=\"word-break: break-all; text-align: justify; position: relative; margin-top: 16px; font-size: 1rem; width: 453.54px; left: 7%;\" data-speed=\"\"><\/div><ul data-speed-id=\"paragraph\" contenteditable=\"true\"><li data-speed-paragraph=\"主旨：\" data-speed-di=\"\" data-speed-id=\"Subject\" data-speed-subject-allow-enter=\"true\" data-speed-fontsize=\"16\" data-speed-require=\"主旨\" style=\"margin-top: 0.5rem; font-size: 1.33rem;\">有關本分局115年9、10月份通訊監察費用核銷情形，請鑒核。<br><\/li><li data-speed-paragraph=\"說明：\" data-speed-id=\"Explanation\" data-speed-fontsize=\"16\" style=\"font-size: 1.33rem;\"><br><\/li><li><ul data-speed-level=\"1\"><li class=\"item-1\" data-speed-itemstyle=\"一、\">本分局115年編列通訊監察費為新臺幣(以下同)36萬元，謹先陳明。<br><\/li><li class=\"item-1\" data-speed-itemstyle=\"二、\">經彙整本分局115年9、10月須繳納通訊監察費用，總計7萬9,690元，分述如下：<br><\/li><li class=\"item-1\"><ul data-speed-level=\"2\"><li class=\"item-1\" data-speed-itemstyle=\"(一)\">9月份總計3萬9,295元(簽證編號558-115-0000044020)：<br><\/li><li class=\"item-1\"><ul data-speed-level=\"3\"><li class=\"item-1\" data-speed-itemstyle=\"１、\">中華電信：1萬225元<br><\/li><li class=\"item-1\" data-speed-itemstyle=\"２、\">遠傳電信：1萬4,750元<br><\/li><li class=\"item-1\" data-speed-itemstyle=\"３、\">台灣大哥大：1萬985元<br><\/li><li class=\"item-1\" data-speed-itemstyle=\"４、\">台灣固網：1,545元<br><\/li><li class=\"item-1\" data-speed-itemstyle=\"５、\">新世紀網通：1,790元<br><\/li><\/ul><\/li><li class=\"item-1\" data-speed-itemstyle=\"(二)\">10月份總計4萬395元(簽證編號558-115-0000044021)：<br><\/li><li class=\"item-1\"><ul data-speed-level=\"3\"><li class=\"item-1\" data-speed-itemstyle=\"１、\">中華電信：2,355元<br><\/li><li class=\"item-1\" data-speed-itemstyle=\"２、\">遠傳電信：2萬3,880元<br><\/li><li class=\"item-1\" data-speed-itemstyle=\"３、\">台灣大哥大：1萬3,925元<br><\/li><li class=\"item-1\" data-speed-itemstyle=\"４、\">台灣固網：235元<br><\/li><\/ul><\/li><\/ul><\/li><\/ul><\/li><li data-speed-paragraph=\"擬辦：\" data-speed-id=\"Proposition\" data-speed-fontsize=\"16\" style=\"font-size: 1.33rem;\">奉核後，憑證由會計室撥款繳納。<br><\/li><\/ul><div data-speed-id=\"UnitOfCounteraction\" data-speed-label=\"會辦單位：\" data-speed-fontsize=\"12\" contenteditable=\"true\" class=\"MarginLeft5for12pt absolutenoprint\" style=\"word-break: break-all; margin-top: 15rem; margin-bottom: 0.5rem; text-align: justify; font-size: 1rem;\" data-speed=\"\">會計室<\/div><div data-speed-id=\"ExecutionPositionLevel\" data-speed-fontsize=\"12\" data-speed-control=\"dropdownlist\" data-speed-placeholder=\"(請選擇決行層級)\" data-speed-require=\"決行層級\" class=\"absolutenoprint\" data-speed-datasource=\"ExecutionPositionLevel\" style=\"text-align: justify; margin-top: 0.5rem; font-size: 1rem;\" data-speed=\"\" data-speed-value=\"1\"><label data-speed-control=\"dropdownlist\" class=\"\" style=\"display: inline;\">第一層決行<\/label><span title=\"\" class=\"k-widget k-dropdown\" unselectable=\"on\" role=\"listbox\" aria-haspopup=\"listbox\" aria-expanded=\"false\" tabindex=\"0\" aria-owns=\"a8ff735d-60aa-48bf-85cc-9750b1d48b26_listbox\" aria-controls=\"a8ff735d-60aa-48bf-85cc-9750b1d48b26_listbox\" aria-live=\"polite\" aria-disabled=\"false\" aria-readonly=\"false\" aria-busy=\"false\" style=\"display: none;\" aria-activedescendant=\"fe63be33-3e1f-435b-8f21-076dfdd15a95\"><span unselectable=\"on\" class=\"k-dropdown-wrap k-state-default\"><span id=\"fe63be33-3e1f-435b-8f21-076dfdd15a95\" unselectable=\"on\" role=\"option\" aria-selected=\"true\" class=\"k-input\">第一層決行<\/span><span role=\"button\" unselectable=\"on\" class=\"k-select\" aria-label=\"select\"><span class=\"k-icon k-i-arrow-60-down\"><\/span><\/span><\/span><div data-speed-control=\"dropdownlist\" style=\"display: none;\" data-role=\"dropdownlist\"><\/div><\/span><\/div><div class=\"approved-box\" style=\"display:none;\" data-speed-approvalname=\"ApprovedBox08\"><\/div> <div class=\"participants-box\" style=\"display:none;\" data-speed-approvalname=\"ApprovedBox06\"><\/div><div data-speed-id=\"AttachmentPrintRemarks\" data-speed-label=\"\" data-speed-placeholder=\"(請輸入附件用印備註)\" data-speed-fontsize=\"12\" contenteditable=\"true\" data-speed-width=\"60\" class=\"absolutenoprint\" style=\"text-align: justify; margin-top: 3rem; font-size: 1rem; width: 226.77px;\" data-speed=\"\"><\/div><\/div><div class=\"RightEditor\" style=\"width: 94.48px;\"><br><\/div><div class=\"FooterEditor\" style=\"height: 75.59px;\"><div class=\"footer-inner\"><\/div><\/div><\/div>", "Template": "<div class=\"A4Portrait\" spellcheck=\"false\" data-speed-pagesize=\"A4\" data-speed-headerspacing=\"25\" data-speed-footerspacing=\"20\" data-speed-leftspacing=\"25\" data-speed-rightspacing=\"25\" data-speed-gutterlinespacing=\"12\"><div class=\"HeaderEditor\"><div data-speed-id=\"PropositionType\" data-speed-left=\"15\" data-speed-top=\"8\" data-speed-width=\"62\" data-speed-fontsize=\"14\" data-speed-control=\"PropositionType\" data-speed-placeholder=\"(請輸入擬辦方式)\" data-speed-label=\"(請輸入擬辦方式)\" class=\"noprint\" data-speed-value=\"\" style=\"position:absolute;font-weight: bold\"><\/div><div data-speed-id=\"ConditionOfEncryptionAndConfidentialDuration\" data-speed-left=\"25\" data-speed-top=\"20\" data-speed-label=\"密等：\" class=\"MarginLeft13for12pt\" data-speed-control=\"ConditionOfEncryptionAndConfidentialDuration\" data-speed-fontsize=\"12\" style=\"margin-bottom: 0.5rem;;position:absolute;\"><\/div><div data-speed-left=\"135\" data-speed-top=\"7\" data-speed-fontsize=\"12\" data-speed-width=\"45\" data-speed-datasource=\"ClassificationNumber\" style=\"position:absolute;word-break:break-all;\"><div data-speed-id=\"FileNumber\" data-speed-foldernumber='true' data-speed-label=\"檔　　號：\" data-speed-require=\"檔號\" class=\"MarginLeft5for12pt\" data-speed-width=\"45\" data-speed-fontsize=\"12\" data-speed-format=\"{0}/{1}/{2}\" data-speed-control=\"ClassificationNumber\" style=\"margin-bottom:0.5rem;\"><\/div><div data-speed-id=\"RetentionPeriod\" data-speed-label=\"保存年限：\" data-speed-require=\"保存年限\" class=\"MarginLeft5for12pt\" data-speed-width=\"45\" data-speed-fontsize=\"12\" data-speed-control=\"ClassificationNumber\"><\/div><\/div><\/div><div class=\"LeftEditor\"><br><\/div><div class=\"ContentEditor\"><div data-speed-left=\"117\" data-speed-top=\"30\" data-speed-width=\"88\" style=\"position: absolute;\"><div data-speed-id=\"ContactInfo\" data-speed-control=\"ContactInfo\" data-speed-fontsize=\"12\" data-speed-contactkeeponeitem=\"true\" data-speed-placeholder=\"(新增聯絡人資訊)\" style=\"word-break: break-all;\"><div data-speed-label=\"承辦人：\" data-speed-contactnotremove=\"true\" class=\"MarginLeft4for12pt\">偵查佐 孫廣羽<\/div><div data-speed-label=\"電話：\" data-speed-contactnotremove=\"true\" class=\"MarginLeft5for12pt\">(02)22666021 分機2810<\/div><\/div><\/div><div data-speed-id=\"FullName\" data-speed-top=\"27\" data-speed-width=\"10\" data-speed-fontsize=\"20\" style=\"text-align: left; margin-bottom: 1.5rem; position: absolute;\">簽<\/div><div data-speed-id=\"PublishDocDate\" data-speed-label=\"日期：\" data-speed-left=\"15\" data-speed-top=\"25\" data-speed-width=\"70\" class=\"MarginLeft3for12pt\" data-speed-fontsize=\"12\" style=\"position:absolute;margin-bottom:0.5rem;\" data-speed-control=\"datepicker\" data-speed-dateformat=\"中華民國{0}年{1}月{2}日\" data-speed-today=\"true\" data-speed-istwyear=\"true\">　　年　　月　　日<\/div><div data-speed-id=\"Unit\" data-speed-left=\"15\" data-speed-width=\"58\" data-speed-fontsize=\"12\" data-speed-before=\"單位：\" contenteditable=\"true\" class=\"MarginLeft3for12pt\" style=\"word-break: break-all;text-align: left; position:relative;margin-top:20px;\">偵查隊<\/div>   <div data-speed-id=\"Attachment\" data-speed-label=\"附件：\" data-speed-left=\"16\" data-speed-width=\"120\" data-speed-fontsize=\"12\" contenteditable=\"true\" class=\"MarginLeft3for12pt\" style=\"word-break: break-all;text-align: justify;position:relative;margin-top:16px;\"><\/div><ul data-speed-id=\"paragraph\" contenteditable=\"true\"><li data-speed-paragraph=\"主旨：\" data-speed-di=\"\" data-speed-id=\"Subject\" data-speed-subject-allow-enter=\"true\" data-speed-fontsize=\"16\" data-speed-require=\"主旨\" style=\"margin-top: 0.5rem;\"><br><\/li><li data-speed-paragraph=\"說明：\" data-speed-id=\"Explanation\" data-speed-fontsize=\"16\"><br><\/li><li><ul data-speed-level=\"1\"><li class=\"item-1\" data-speed-itemstyle=\"一、\"><br><\/li><li class=\"item-1\" data-speed-itemstyle=\"二、\"><br><\/li><\/ul><\/li><li data-speed-paragraph=\"擬辦：\" data-speed-id=\"Proposition\" data-speed-fontsize=\"16\"><br><\/li><li><ul data-speed-level=\"1\"><li class=\"item-1\" data-speed-itemstyle=\"一、\"><br><\/li><li class=\"item-1\" data-speed-itemstyle=\"二、\"><br><\/li><\/ul><\/li><\/ul><div data-speed-id=\"UnitOfCounteraction\" data-speed-label=\"會辦單位：\" data-speed-fontsize=\"12\" contenteditable=\"true\" class=\"MarginLeft5for12pt absolutenoprint\" style=\"word-break: break-all;margin-top: 15rem;margin-bottom: 0.5rem;text-align: justify;\"><\/div><div data-speed-id=\"ExecutionPositionLevel\" data-speed-fontsize=\"12\" data-speed-control=\"dropdownlist\" data-speed-placeholder=\"(請選擇決行層級)\" data-speed-require=\"決行層級\" class=\"absolutenoprint\" data-speed-datasource=\"ExecutionPositionLevel\" style=\"text-align:justify;margin-top: 0.5rem\"><\/div><div class=\"approved-box\" style=\"display:none;\" data-speed-approvalname=\"ApprovedBox08\"><\/div> <div class=\"participants-box\" style=\"display:none;\" data-speed-approvalname=\"ApprovedBox06\"><\/div><div data-speed-id=\"AttachmentPrintRemarks\" data-speed-label=\"\" data-speed-placeholder=\"(請輸入附件用印備註)\" data-speed-fontsize=\"12\" contenteditable=\"true\" data-speed-width=\"60\" class=\"absolutenoprint\" style=\"text-align:justify;margin-top: 3rem;\"><\/div><\/div><div class=\"RightEditor\"><br><\/div><div class=\"FooterEditor\"><div class=\"footer-inner\"><\/div><\/div><\/div>", "TemplateId": "T000000035", "TemplateName": "簽(機關用)", "IsElectricExchange": false, "IsPublish": false, "TabDisplay": "簽(機關用)-簽1", "ConfidentialityClass": "1", "LevelofUrgency": 1, "Subject": "有關本分局115年9、10月份通訊監察費用核銷情形，請鑒核。", "FY": "", "FM": "", "SeqModify": false, "SignatureSN": null, "Opinion": "", "FlowOpinion": null, "Recipients": [], "RecipientMerge": null, "Counteraction": [], "UpOrganCounteraction": [], "PrintMode": "1", "ExecutionPositionLevel": 1, "SupervisingStyle": null, "StyleKind": "4", "SerialKind": "2", "PublishDate": "Thu Dec 03 2026", "QuoteDocType": "", "IsRecipientPrefix": true, "PublishDoc": null, "PublishDocNumber": null, "Proposition": 0, "Description": "一、本分局115年編列通訊監察費為新臺幣(以下同)36萬元，謹先陳明。\r\n二、經彙整本分局115年9、10月須繳納通訊監察費用，總計7萬9,690元，分述如下：\r\n(一)9月份總計3萬9,295元(簽證編號558-115-0000044020)：\r\n１、中華電信：1萬225元\r\n２、遠傳電信：1萬4,750元\r\n３、台灣大哥大：1萬985元\r\n４、台灣固網：1,545元\r\n５、新世紀網通：1,790元\r\n(二)10月份總計4萬395元(簽證編號558-115-0000044021)：\r\n１、中華電信：2,355元\r\n２、遠傳電信：2萬3,880元\r\n３、台灣大哥大：1萬3,925元\r\n４、台灣固網：235元", "IsBox": "N", "Attaches": [], "IdentityKey": 21787, "ClassificationNumber": "210215", "RetentionPeriod": "10", "FolderNumber": "1"};
+const FULLNAME={zh:"中華電信",fe:"遠傳電信",tw:"台灣大哥大",tf:"台灣固網",nc:"新世紀網通"};
+const twAmt=n=>{ n=Math.round(n); if(n>=10000){ const r=n%10000; return Math.floor(n/10000).toLocaleString("en-US")+"萬"+(r?r.toLocaleString("en-US"):"") } return n.toLocaleString("en-US") };
+const cnNum=n=>n<=10?"一二三四五六七八九十"[n-1]:"十"+"一二三四五六七八九"[n-11];
+const fwNum=n=>String(n).replace(/\d/g,d=>String.fromCharCode(0xFF10+ +d));
+function buildDraft(){
+  const y=curYear, V=state.settings.vendors;
+  const mTot=m=>V.reduce((t,v)=>t+amt(y,m,v.id),0);
+  const ms=selM().filter(m=>mTot(m)>0);
+  if(!ms.length) return null;
+  const lab=ms.join("、"), total=ms.reduce((t,m)=>t+mTot(m),0);
+  const subject=`有關本分局${y}年${lab}月份通訊監察費用核銷情形，請鑒核。`;
+  const top=[`本分局${y}年編列通訊監察費為新臺幣(以下同)${twAmt(state.settings.budget)}元，謹先陳明。`,
+             `經彙整本分局${y}年${lab}月須繳納通訊監察費用，總計${twAmt(total)}元，分述如下：`];
+  const months=ms.map((m,i)=>{
+    const vno=((state.years[y]||{})[m]||{}).vno||"";
+    return {head:`(${cnNum(i+1)})${m}月份總計${twAmt(mTot(m))}元${vno?`(簽證編號${vno})`:""}：`,
+      items:V.filter(v=>amt(y,m,v.id)>0).map((v,j)=>`${fwNum(j+1)}、${FULLNAME[v.id]||v.name}：${twAmt(amt(y,m,v.id))}元`)};
+  });
+  const desc=[`一、${top[0]}`,`二、${top[1]}`,...months.flatMap(o=>[o.head,...o.items])].join("\r\n");
+  const now=new Date();
+  const wrap=document.createElement("div"); wrap.innerHTML=DRAFT_TPL.PageContent;
+  const root=wrap.firstElementChild;
+  root.querySelector('[data-speed-id="Subject"]').innerHTML=esc(subject)+"<br>";
+  const li=t=>`<li class="item-1"${t?` data-speed-itemstyle="${t}"`:""}>`;
+  const l3=o=>`<ul data-speed-level="3">${o.items.map((t,j)=>`${li(fwNum(j+1)+"、")}${esc(t.replace(/^[０-９]+、/,""))}<br></li>`).join("")}</ul>`;
+  const l2=`<ul data-speed-level="2">${months.map((o,i)=>`${li("("+cnNum(i+1)+")")}${esc(o.head.replace(/^\([^)]*\)/,""))}<br></li>${li("")}${l3(o)}</li>`).join("")}</ul>`;
+  root.querySelector('[data-speed-id="Explanation"]').nextElementSibling.innerHTML=
+    `<ul data-speed-level="1">${li("一、")}${esc(top[0])}<br></li>${li("二、")}${esc(top[1])}<br></li>${li("")}${l2}</li></ul>`;
+  const pd=root.querySelector('[data-speed-id="PublishDocDate"]');
+  pd.setAttribute("data-speed-value",now.toDateString());
+  const lb=pd.querySelector("label"); if(lb) lb.textContent=`中華民國${now.getFullYear()-1911}年${now.getMonth()+1}月${now.getDate()}日`;
+  const out=Object.assign({},DRAFT_TPL,{DraftNumber:$("draftNo").value.trim(),Subject:subject,Description:desc,PublishDate:now.toDateString(),PageContent:root.outerHTML});
+  return {json:JSON.stringify(out),subject,no:out.DraftNumber};
+}
+$("draftNo").value=DRAFT_TPL.DraftNumber;
+$("btnJson").onclick=()=>{
+  const d=buildDraft(); if(!d){alert("選取的月份還沒有任何金額");return}
+  const miss=selM().filter(m=>monthTotal(curYear,m)>0&&!(((state.years[curYear]||{})[m]||{}).vno));
+  if(miss.length&&!confirm(miss.join("、")+"月還沒填簽證編號，說明裡會少掉「(簽證編號…)」。仍要匯出嗎？")) return;
+  download(`${d.no}_簽(機關用)-簽1.json`,d.json,"application/json");
+};
 
 /* ---------- 設定 / 備份 ---------- */
 $("btnSettings").onclick=()=>{
@@ -542,7 +618,7 @@ function fillYears(){
   const now=rocNow().y, set=new Set([now-1,now,now+1,...Object.keys(state.years).map(Number)]);
   $("yearSel").innerHTML=[...set].sort((a,b)=>b-a).map(y=>`<option value="${y}" ${y===curYear?"selected":""}>${y}</option>`).join("");
 }
-$("yearSel").onchange=e=>{ curYear=+e.target.value; renderGrid(); renderMonth() };
+$("yearSel").onchange=e=>{ curYear=+e.target.value; selMonths=[curMonth]; renderGrid(); renderMonth() };
 
 /* ---------- 主題（與工具箱共用） ---------- */
 function curTheme(){return document.documentElement.dataset.theme==="dark"?"dark":"light"}
