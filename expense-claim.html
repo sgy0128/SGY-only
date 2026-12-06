@@ -193,6 +193,10 @@ const DEFAULT_VENDORS = [
 ];
 const DEFAULT_STATE = {settings:{budget:360000, vendors:DEFAULT_VENDORS}, years:{}};
 const LS_STATE="hexiao_state_v1", LS_FB="hexiao_fbcfg_v1", LS_FBPATH="hexiao_fbpath_v1";
+/* 內建的 Firebase 設定（網頁端金鑰本來就是公開的，安全靠 Firestore 規則）。
+   這樣不用每次重貼；瀏覽器若在關閉時清除資料（localStorage 被清掉），仍然能自動連線。
+   在「設定」裡貼別的設定會優先使用貼的那份；清空則回到這份。 */
+const BUILTIN_FB={apiKey:"AIzaSyCDU0fmfF6jUHMuzlTl5YzFZ0clvEjsth4",authDomain:"clearance-rate.firebaseapp.com",projectId:"clearance-rate",storageBucket:"clearance-rate.firebasestorage.app",messagingSenderId:"992680368557",appId:"1:992680368557:web:e2c60dfe77595f8f0ca924",measurementId:"G-BBZ63KDW0W"};
 
 let state = null, curYear = rocNow().y, curMonth = Math.max(1, rocNow().m-1) /* 預設上個月 */, included = {}, selMonths = [] /* 一起核銷的月份；空的就只看 curMonth 那一個月 */;
 let db=null, cloudOk=false, saveTimer=null;
@@ -246,7 +250,8 @@ function parseCfg(txt){
 function fbPath(){ try{return JSON.parse(localStorage.getItem(LS_FBPATH))||{}}catch(e){return {}} }
 function docRef(){ const p=fbPath(); return db.collection(p.col||"sgy").doc(p.doc||"expense-claim") }
 async function initFirebase(){
-  const raw=localStorage.getItem(LS_FB);
+  let raw=null; try{raw=localStorage.getItem(LS_FB)}catch(e){}
+  if(!raw) raw=JSON.stringify(BUILTIN_FB);
   if(!raw){ setStatus("已存於本機（尚未設定 Firebase）","warn"); return }
   try{
     setStatus("連線 Firebase…");
@@ -398,6 +403,8 @@ function layout(v,y,m,amount,date){
   // 右側勾選框（原檔是圖形物件，這裡用字元代替，可在預覽中直接改成 ☑ / ☐）
   [4,5,6,7,8].forEach((r,i)=>set(r,9,{t:i===4?"☑":"☐",h:2,v:1,fs:16}));
   set(4,7,{h:3,v:1});
+  // 簽名欄縮短後，置中的「保管人／財物登記／所得登記」會被上緣切掉：改成靠上，開頭留一行空白
+  { const g=grid[idx[18]][7]; if(g&&g.t){ g.v=0; g.t="\n"+g.t } }
   // 可變欄位
   set(12,0,{t:"1"}); set(12,1,{t:v.subj});
   const s9=String(amount).padStart(9," ");
