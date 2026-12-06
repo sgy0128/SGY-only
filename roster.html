@@ -111,7 +111,7 @@ dialog input[type=text],dialog input[type=email],dialog input[type=password]{wid
 <dialog id="dlgImp">
   <h3 id="impTitle">匯入</h3>
   <div id="impHelp" class="hint"></div>
-  <div style="margin:10px 0"><input type="file" id="impFile" accept=".xlsx,.xlsm"></div>
+  <div style="margin:10px 0"><input type="file" id="impFile" accept=".xlsx,.xlsm"> <span class="hint">也可以直接把 Excel 檔拖進這個視窗</span></div>
   <label class="f" id="impPasteLbl">或把列表整段複製後貼在這裡（含「案件編號」那一列標題更好）</label>
   <textarea id="impPaste" placeholder="案件編號	案件來源	受處分人	發生日期	主責人員	主責單位	建立時間"></textarea>
   <div class="row" style="margin-top:6px"><button id="impParse">解析貼上的內容</button></div>
@@ -512,6 +512,19 @@ async function onImpFile(f){
   }catch(e){ console.error(e); $("impOut").innerHTML=`<div style="color:var(--bad);margin-top:8px">讀取失敗：${esc(e.message||e)}</div>` }
 }
 $("impFile").onchange=e=>{ if(e.target.files[0]) onImpFile(e.target.files[0]) };
+/* 拖曳 Excel 到匯入視窗 */
+(function(){
+  const dlg=$("dlgImp");
+  const hasFile=e=>e.dataTransfer&&Array.from(e.dataTransfer.types||[]).includes("Files");
+  ["dragenter","dragover"].forEach(ev=>dlg.addEventListener(ev,e=>{ if(!hasFile(e)) return; e.preventDefault(); dlg.style.outline="3px dashed var(--acc)"; dlg.style.outlineOffset="-8px" }));
+  dlg.addEventListener("dragleave",e=>{ if(e.target===dlg) dlg.style.outline="" });
+  dlg.addEventListener("drop",e=>{
+    if(!hasFile(e)) return; e.preventDefault(); dlg.style.outline="";
+    const f=e.dataTransfer.files[0]; if(!f) return;
+    if(!/\.(xlsx|xlsm)$/i.test(f.name)){ toast("請拖入 .xlsx 或 .xlsm 的 Excel 檔"); return }
+    onImpFile(f);
+  });
+})();
 $("impParse").onclick=()=>{ const r=parseTsv($("impPaste").value); if(!r.length){toast("貼上區是空的");return} handleSys(r) };
 
 function handleSys(rows){
