@@ -312,7 +312,7 @@ function renderTable(){
         h+=`<tr data-row="${c.uid}">`;
         if(k===0) h+=`<td class="ck cs" rowspan="${n}"><input type="checkbox" data-ck="${c.uid}" ${sel.has(c.uid)?"checked":""}></td><td class="cs" rowspan="${n}">${inp(c,"w-no","no",c.no)}</td>`;
         h+=`<td><input type="text" class="idin w-id ${p.i?(idOdd(p.i)?"odd":""):"miss"}" ${idOdd(p.i)?`title="${ID_TIP}"`:""} data-u="${c.uid}" data-p="${k}" data-f="i" value="${esc(p.i)}" placeholder="證號"></td>`;
-        if(k===0) h+=`<td class="cs" rowspan="${n}">${inp(c,"w-note","note",c.note,'placeholder="居留證號"')}</td>`;
+        if(k===0) h+=`<td class="cs" rowspan="${n}">${inp(c,"w-note","note",c.note)}</td>`;
         h+=`<td><div style="display:flex;align-items:center;gap:2px;padding-right:4px"><input type="text" class="w-nm" data-u="${c.uid}" data-p="${k}" data-f="n" value="${esc(p.n)}" placeholder="受處分人" style="flex:1">`+
              (!p.n&&!p.i&&n>1?`<button class="sm danger" data-rmp="${c.uid}:${k}" title="刪除這個空白的受處分人列">×</button>`:"")+
              (k===n-1?`<button class="sm" data-addp="${c.uid}" title="這個案件再加一位受處分人">＋人</button>`:"")+`</div></td>`;
