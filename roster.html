@@ -87,7 +87,7 @@ dialog input[type=text],dialog input[type=email],dialog input[type=password]{wid
 <main>
   <div class="bar">
     <span class="hint" style="margin-right:2px">年度</span><div id="tabSel" class="tabs"></div>
-    <input type="search" id="q" placeholder="搜尋案件編號、姓名、證號、承辦人…" style="width:280px">
+    <input type="search" id="q" placeholder="搜尋案件編號、姓名、證號、承辦人…" style="width:280px"><button type="button" id="qClear" title="清除搜尋">清除</button>
     <label><input type="checkbox" id="onlyMiss"> 只看缺證號的案件</label>
     <span class="sp"></span>
     <span class="hint" id="sumLine"></span>
@@ -393,6 +393,7 @@ $("tbl").addEventListener("paste",e=>{
   scheduleSave(); updateCounts(); toast(`已依序貼入 ${n} 個證號${lines.length>n?`（還有 ${lines.length-n} 個放不下，後面沒有證號欄了）`:""}`);
 });
 ["q","onlyMiss"].forEach(id=>$(id).addEventListener("input",renderTable));
+$("qClear").onclick=()=>{ $("q").value=""; renderTable(); $("q").focus() };
 $("tabSel").onclick=e=>{ const b=e.target.closest("[data-tab]"); if(!b||b.dataset.tab===curTab) return; curTab=b.dataset.tab; sel.clear(); renderTabs(); renderTable() };
 
 /* ================= 複製證號 ================= */
