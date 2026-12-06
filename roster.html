@@ -149,6 +149,8 @@ dialog input[type=text],dialog input[type=email],dialog input[type=password]{wid
 <dialog id="dlgLogin" style="max-width:420px">
   <h3>登入 Firebase</h3>
   <div class="hint" id="loginMsg">這份資料需要登入才能讀寫。</div>
+  <button class="pri" id="lgGoogle" style="width:100%;margin-top:12px;padding:9px 12px">使用 Google 登入</button>
+  <div class="hint" style="text-align:center;margin:12px 0 0">或使用 Email 密碼登入</div>
   <label class="f">Email</label><input type="email" id="lgEmail" autocomplete="username">
   <label class="f">密碼</label><input type="password" id="lgPw" autocomplete="current-password">
   <div class="hint" id="lgErr" style="color:var(--bad);margin-top:6px"></div>
@@ -254,6 +256,19 @@ async function initFirebase(){
 }
 function openLogin(msg){ $("loginMsg").textContent=msg||""; $("lgErr").textContent=""; $("dlgLogin").showModal() }
 $("lgCancel").onclick=()=>$("dlgLogin").close();
+$("lgGoogle").onclick=async()=>{
+  try{
+    if(!window.firebase||!firebase.apps.length){ $("lgErr").textContent="Firebase 尚未載入"; return }
+    const prov=new firebase.auth.GoogleAuthProvider();
+    prov.setCustomParameters({prompt:"select_account"});
+    await firebase.auth().signInWithPopup(prov);
+    $("dlgLogin").close();
+    await loadCloud(); renderAll();
+  }catch(e){
+    const m={"auth/operation-not-allowed":"尚未在 Firebase 啟用 Google 登入","auth/unauthorized-domain":"此網域未加入 Firebase 授權網域","auth/popup-blocked":"彈出視窗被瀏覽器封鎖，請允許後再試","auth/popup-closed-by-user":"登入視窗已關閉"};
+    $("lgErr").textContent="登入失敗："+(m[e.code]||e.code||e.message);
+  }
+};
 $("lgOk").onclick=async()=>{
   try{
     if(!window.firebase||!firebase.apps.length){ $("lgErr").textContent="Firebase 尚未載入"; return }
