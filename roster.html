@@ -395,8 +395,9 @@ $("tabSel").onchange=e=>{ curTab=e.target.value; sel.clear(); renderTable() };
 function collectIds(cases){
   const dd=$("optDedupe").checked, seen=new Set(), out=[]; let empty=0,dup=0;
   for(const c of cases) for(const p of c.persons){
-    const v=normId(p.i); if(!v){empty++;continue}
-    if(dd&&seen.has(v)){dup++;continue} seen.add(v); out.push(v);
+    const vs=[normId(p.i),normId(p.r||"")].filter(Boolean);   // 證號、居留證號都複製（每人最多兩行）
+    if(!vs.length){empty++;continue}
+    for(const v of vs){ if(dd&&seen.has(v)){dup++;continue} seen.add(v); out.push(v) }
   }
   return {out,empty,dup};
 }
