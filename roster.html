@@ -179,7 +179,9 @@ function normalizeState(s){
   s=s&&typeof s==="object"?s:{};
   s.settings=s.settings||{}; if(!Array.isArray(s.settings.ignore)) s.settings.ignore=[...DEFAULT_IGNORE];
   s.cases=Array.isArray(s.cases)?s.cases:[];
-  s.cases.forEach((c,i)=>{ c.uid=c.uid||uid(); c.persons=Array.isArray(c.persons)&&c.persons.length?c.persons:[{n:"",i:""}]; if(c.ord==null) c.ord=i; });
+  s.cases.forEach((c,i)=>{ c.uid=c.uid||uid(); c.persons=Array.isArray(c.persons)&&c.persons.length?c.persons:[{n:"",i:"",r:""}]; c.persons.forEach(p=>{ if(typeof p.r!=="string") p.r="" });
+    if(c.note&&!c.persons.some(p=>p.r)){ c.persons[0].r=c.note; c.note="" }   // 舊版整案共用的居留證號 → 第一位受處分人
+    if(c.ord==null) c.ord=i; });
   s.ord=Math.max(s.ord||0,...s.cases.map(c=>c.ord+1),0);
   return s;
 }
@@ -288,7 +290,7 @@ function visibleCases(){
   return sortedCases(curTab).filter(c=>{
     if(miss && !c.persons.some(p=>!p.i)) return false;
     if(!q) return true;
-    return [c.no,c.note,c.officer,c.unit,c.date,...c.persons.flatMap(p=>[p.n,p.i])].some(x=>String(x||"").toLowerCase().includes(q));
+    return [c.no,c.note,c.officer,c.unit,c.date,...c.persons.flatMap(p=>[p.n,p.i,p.r])].some(x=>String(x||"").toLowerCase().includes(q));
   });
 }
 function renderTabs(){
@@ -312,9 +314,9 @@ function renderTable(){
         h+=`<tr data-row="${c.uid}">`;
         if(k===0) h+=`<td class="ck cs" rowspan="${n}"><input type="checkbox" data-ck="${c.uid}" ${sel.has(c.uid)?"checked":""}></td><td class="cs" rowspan="${n}">${inp(c,"w-no","no",c.no)}</td>`;
         h+=`<td><input type="text" class="idin w-id ${p.i?(idOdd(p.i)?"odd":""):"miss"}" ${idOdd(p.i)?`title="${ID_TIP}"`:""} data-u="${c.uid}" data-p="${k}" data-f="i" value="${esc(p.i)}" placeholder="證號"></td>`;
-        if(k===0) h+=`<td class="cs" rowspan="${n}">${inp(c,"w-note","note",c.note)}</td>`;
+        h+=`<td><input type="text" class="w-id" data-u="${c.uid}" data-p="${k}" data-f="r" value="${esc(p.r||"")}"></td>`;
         h+=`<td><div style="display:flex;align-items:center;gap:2px;padding-right:4px"><input type="text" class="w-nm" data-u="${c.uid}" data-p="${k}" data-f="n" value="${esc(p.n)}" placeholder="受處分人" style="flex:1">`+
-             (!p.n&&!p.i&&n>1?`<button class="sm danger" data-rmp="${c.uid}:${k}" title="刪除這個空白的受處分人列">×</button>`:"")+
+             (!p.n&&!p.i&&!p.r&&n>1?`<button class="sm danger" data-rmp="${c.uid}:${k}" title="刪除這個空白的受處分人列">×</button>`:"")+
              (k===n-1?`<button class="sm" data-addp="${c.uid}" title="這個案件再加一位受處分人">＋人</button>`:"")+`</div></td>`;
         if(k===0){
           h+=`<td class="cs" rowspan="${n}">${inp(c,"w-dt","date",c.date)}</td><td class="cs" rowspan="${n}">${inp(c,"w-of","officer",c.officer)}</td><td class="cs" rowspan="${n}">${inp(c,"w-un","unit",c.unit)}</td><td class="cs" rowspan="${n}">${inp(c,"w-cr","created",c.created)}</td>`+
@@ -345,13 +347,14 @@ $("tbl").addEventListener("input",e=>{
   const t=e.target; if(!t.dataset||!t.dataset.u) return;
   const c=byUid(t.dataset.u); if(!c) return;
   if(t.dataset.p!=null){
-    const p=c.persons[+t.dataset.p]; if(t.dataset.f==="i"){ p.i=t.value; t.classList.toggle("miss",!p.i.trim()); t.classList.toggle("odd",!!p.i.trim()&&idOdd(normId(p.i))); t.title=idOdd(normId(p.i))?ID_TIP:"" } else p.n=t.value;
+    const p=c.persons[+t.dataset.p]; if(t.dataset.f==="i"){ p.i=t.value; t.classList.toggle("miss",!p.i.trim()); t.classList.toggle("odd",!!p.i.trim()&&idOdd(normId(p.i))); t.title=idOdd(normId(p.i))?ID_TIP:"" } else if(t.dataset.f==="r") p.r=t.value; else p.n=t.value;
   } else c[t.dataset.f]=t.value;
   scheduleSave(); updateCounts();
 });
 $("tbl").addEventListener("change",e=>{
   const t=e.target;
   if(t.dataset.f==="i"){ const c=byUid(t.dataset.u),p=c.persons[+t.dataset.p]; p.i=normId(p.i); t.value=p.i; t.classList.toggle("miss",!p.i); t.classList.toggle("odd",!!p.i&&idOdd(p.i)); t.title=idOdd(p.i)?ID_TIP:""; scheduleSave(); updateCounts() }
+  if(t.dataset.f==="r"){ const c=byUid(t.dataset.u),p=c.persons[+t.dataset.p]; p.r=normId(p.r); t.value=p.r; scheduleSave() }
   if(t.dataset.f==="no"){ const c=byUid(t.dataset.u); c.no=cl(c.no); if(/^\d{11}$/.test(c.no)){ c.mon=c.no.slice(0,5) } scheduleSave(); renderTable() }
   if(t.dataset.ck){ t.checked?sel.add(t.dataset.ck):sel.delete(t.dataset.ck); updateCounts() }
   if(t.dataset.selmon){ sortedCases(curTab).filter(c=>c.mon===t.dataset.selmon).forEach(c=>t.checked?sel.add(c.uid):sel.delete(c.uid)); renderTable() }
@@ -364,12 +367,12 @@ $("tbl").addEventListener("click",e=>{
     toast(`已刪除案件 ${c.no||"（無案號）"}（${c.persons.length} 人）`,"復原",()=>{ state.cases.push(c); scheduleSave(); renderTable() });
   }
   if(b.dataset.addcase!=null){
-    const m=b.dataset.addcase; const c={uid:uid(),no:"",tab:curTab,mon:m,note:"",date:"",officer:"",unit:"土城分局",created:"",persons:[{n:"",i:""}],ord:state.ord++};
+    const m=b.dataset.addcase; const c={uid:uid(),no:"",tab:curTab,mon:m,note:"",date:"",officer:"",unit:"土城分局",created:"",persons:[{n:"",i:"",r:""}],ord:state.ord++};
     state.cases.push(c); scheduleSave(); renderTable();
     const el=document.querySelector(`[data-u="${c.uid}"][data-f="no"]`); if(el){el.scrollIntoView({block:"center"});el.focus()}
   }
-  if(b.dataset.addp){ byUid(b.dataset.addp).persons.push({n:"",i:""}); scheduleSave(); renderTable() }
-  if(b.dataset.rmp){ const [u,k]=b.dataset.rmp.split(":"); const c=byUid(u); const p=c.persons[+k]; if(p&&!p.n&&!p.i&&c.persons.length>1){ c.persons.splice(+k,1); scheduleSave(); renderTable() } }
+  if(b.dataset.addp){ byUid(b.dataset.addp).persons.push({n:"",i:"",r:""}); scheduleSave(); renderTable() }
+  if(b.dataset.rmp){ const [u,k]=b.dataset.rmp.split(":"); const c=byUid(u); const p=c.persons[+k]; if(p&&!p.n&&!p.i&&!p.r&&c.persons.length>1){ c.persons.splice(+k,1); scheduleSave(); renderTable() } }
   if(b.dataset.copymon) copyIds(sortedCases(curTab).filter(c=>c.mon===b.dataset.copymon), monLabel(b.dataset.copymon));
 });
 /* 證號欄：Enter 跳下一格；貼上多行會依序填進下面的證號欄 */
@@ -540,7 +543,7 @@ function handleSys(rows){
     if(ig.has(officer)){ skip.ignored.push({no,officer}); continue }
     const names=splitNames(r[col.names]); if(!names.length){ skip.noname.push(no); continue }
     if(have.has(no)||seen.has(no)){ skip.exists.push(no); continue } seen.add(no);
-    add.push({uid:uid(),no,tab:no.slice(0,3),mon:no.slice(0,5),note:"",date:cl(r[col.date]),officer,unit:cl(r[col.unit]),created:cl(r[col.created]),persons:names.map(n=>({n,i:""}))});
+    add.push({uid:uid(),no,tab:no.slice(0,3),mon:no.slice(0,5),note:"",date:cl(r[col.date]),officer,unit:cl(r[col.unit]),created:cl(r[col.created]),persons:names.map(n=>({n,i:"",r:""}))});
   }
   pending={add,skip}; showPreview(add,skip);
 }
@@ -554,16 +557,16 @@ function handleOld(sheets){
     for(const r of sh.rows){
       const A=cl(r[0]),B=cl(r[1]),C=normId(r[2]||"");
       if(A){ flush(); mon=A }
-      if(B){ flush(); cur={no:B,mon,ids:[C],note:cl(r[3]),names:r[4],date:cl(r[5]),officer:cl(r[6]),unit:cl(r[7]),created:cl(r[8]).replace(/^(\d{3}\/\d{2}\/\d{2})(\d{2}:\d{2}:\d{2})$/,"$1 $2")} }
-      else if(C){ if(cur&&cur.mon===mon) cur.ids.push(C); else { flush(); cases.push({no:"",mon,ids:[C],note:cl(r[3]),names:r[4],date:"",officer:"",unit:"",created:""}) } }
+      if(B){ flush(); cur={no:B,mon,ids:[C],rs:[normId(r[3]||"")],names:r[4],date:cl(r[5]),officer:cl(r[6]),unit:cl(r[7]),created:cl(r[8]).replace(/^(\d{3}\/\d{2}\/\d{2})(\d{2}:\d{2}:\d{2})$/,"$1 $2")} }
+      else if(C){ if(cur&&cur.mon===mon){ cur.ids.push(C); cur.rs.push(normId(r[3]||"")) } else { flush(); cases.push({no:"",mon,ids:[C],rs:[normId(r[3]||"")],names:r[4],date:"",officer:"",unit:"",created:""}) } }
     }
     flush();
     for(const c of cases){
       const names=splitNames(c.names), n=Math.max(names.length,c.ids.length,1), persons=[];
-      for(let k=0;k<n;k++) persons.push({n:names[k]||"",i:c.ids[k]||""});
+      for(let k=0;k<n;k++) persons.push({n:names[k]||"",i:c.ids[k]||"",r:(c.rs&&c.rs[k])||""});
       if(c.no&&have.has(c.no)){ skip.exists.push(c.no); continue }
       if(!c.no&&legacyKey.has(tab+"|"+c.mon+"|"+persons.map(p=>p.i).join(","))){ skip.dupLegacy.push(c.mon); continue }
-      add.push({uid:uid(),no:c.no,tab,mon:c.mon,note:c.note,date:c.date,officer:c.officer,unit:c.unit,created:c.created,persons});
+      add.push({uid:uid(),no:c.no,tab,mon:c.mon,note:"",date:c.date,officer:c.officer,unit:c.unit,created:c.created,persons});
     }
   }
   pending={add,skip}; showPreview(add,skip);
@@ -616,7 +619,7 @@ function exportXlsx(){
     for(const m of mons){
       const start=rows.length;
       for(const c of sortedCases(tab).filter(c=>c.mon===m)) c.persons.forEach((p,k)=>{
-        const f=k===0; rows.push([rows.length===start?m:"",f?c.no:"",p.i||"",f?c.note:"",p.n||"",f?c.date:"",f?c.officer:"",f?c.unit:"",f?c.created:""]);
+        const f=k===0; rows.push([rows.length===start?m:"",f?c.no:"",p.i||"",p.r||"",p.n||"",f?c.date:"",f?c.officer:"",f?c.unit:"",f?c.created:""]);
       });
       if(rows.length-start>1) merges.push([start,rows.length-1]);
     }
