@@ -172,7 +172,8 @@ const fw2hw=s=>s.replace(/[Ａ-Ｚａ-ｚ０-９]/g,c=>String.fromCharCode(c.cha
 const normId=s=>fw2hw(cl(s)).replace(/[\s　]+/g,"").toUpperCase();
 const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
 const monLabel=m=>/^\d{5}$/.test(m)?`${+m.slice(0,3)}年${+m.slice(3)}月`:(m||"未分月");
-const idOdd=s=>s&&!/^[A-Z][12]\d{8}$/.test(s)&&!/^[A-Z][A-D89]\d{8}$/.test(s);
+const idOdd=s=>!!s&&/^[A-Z][6-8]\d{8}$/.test(s);   // 居留證號打在證號欄 → 標註
+const ID_TIP="這看起來是居留證號（第2碼 6-8），請改填到「居留證號」欄，證號欄填護照號碼";
 
 function normalizeState(s){
   s=s&&typeof s==="object"?s:{};
@@ -297,7 +298,7 @@ function renderTabs(){
 function inp(c,cls,f,val,extra=""){ return `<input type="text" class="${cls}" data-u="${c.uid}" data-f="${f}" value="${esc(val)}" ${extra}>` }
 function renderTable(){
   const list=visibleCases(), byMon={}; list.forEach(c=>(byMon[c.mon||""]=byMon[c.mon||""]||[]).push(c));
-  let h=`<thead><tr><th></th><th>案件編號</th><th>證號</th><th>備註</th><th>受處分人</th><th>發生日期</th><th>承辦人</th><th>單位</th><th>建立時間</th><th></th></tr></thead><tbody>`;
+  let h=`<thead><tr><th></th><th>案件編號</th><th>證號</th><th>居留證號</th><th>受處分人</th><th>發生日期</th><th>承辦人</th><th>單位</th><th>建立時間</th><th></th></tr></thead><tbody>`;
   const mons=Object.keys(byMon).sort();
   if(!mons.length) h+=`<tr><td colspan="10" class="empty">${state.cases.length?"沒有符合的案件":"還沒有資料。可以按右上角「匯入系統列表」或「匯入既有清冊」，也可以在月份列按「＋新增案件」。"}</td></tr>`;
   for(const m of mons){
@@ -310,8 +311,8 @@ function renderTable(){
       c.persons.forEach((p,k)=>{
         h+=`<tr data-row="${c.uid}">`;
         if(k===0) h+=`<td class="ck cs" rowspan="${n}"><input type="checkbox" data-ck="${c.uid}" ${sel.has(c.uid)?"checked":""}></td><td class="cs" rowspan="${n}">${inp(c,"w-no","no",c.no)}</td>`;
-        h+=`<td><input type="text" class="idin w-id ${p.i?(idOdd(p.i)?"odd":""):"miss"}" data-u="${c.uid}" data-p="${k}" data-f="i" value="${esc(p.i)}" placeholder="證號"></td>`;
-        if(k===0) h+=`<td class="cs" rowspan="${n}">${inp(c,"w-note","note",c.note)}</td>`;
+        h+=`<td><input type="text" class="idin w-id ${p.i?(idOdd(p.i)?"odd":""):"miss"}" ${idOdd(p.i)?`title="${ID_TIP}"`:""} data-u="${c.uid}" data-p="${k}" data-f="i" value="${esc(p.i)}" placeholder="證號"></td>`;
+        if(k===0) h+=`<td class="cs" rowspan="${n}">${inp(c,"w-note","note",c.note,'placeholder="居留證號"')}</td>`;
         h+=`<td><div style="display:flex;align-items:center;gap:2px;padding-right:4px"><input type="text" class="w-nm" data-u="${c.uid}" data-p="${k}" data-f="n" value="${esc(p.n)}" placeholder="受處分人" style="flex:1">`+
              (!p.n&&!p.i&&n>1?`<button class="sm danger" data-rmp="${c.uid}:${k}" title="刪除這個空白的受處分人列">×</button>`:"")+
              (k===n-1?`<button class="sm" data-addp="${c.uid}" title="這個案件再加一位受處分人">＋人</button>`:"")+`</div></td>`;
@@ -344,13 +345,13 @@ $("tbl").addEventListener("input",e=>{
   const t=e.target; if(!t.dataset||!t.dataset.u) return;
   const c=byUid(t.dataset.u); if(!c) return;
   if(t.dataset.p!=null){
-    const p=c.persons[+t.dataset.p]; if(t.dataset.f==="i"){ p.i=t.value; t.classList.toggle("miss",!p.i.trim()); t.classList.toggle("odd",!!p.i.trim()&&idOdd(normId(p.i))) } else p.n=t.value;
+    const p=c.persons[+t.dataset.p]; if(t.dataset.f==="i"){ p.i=t.value; t.classList.toggle("miss",!p.i.trim()); t.classList.toggle("odd",!!p.i.trim()&&idOdd(normId(p.i))); t.title=idOdd(normId(p.i))?ID_TIP:"" } else p.n=t.value;
   } else c[t.dataset.f]=t.value;
   scheduleSave(); updateCounts();
 });
 $("tbl").addEventListener("change",e=>{
   const t=e.target;
-  if(t.dataset.f==="i"){ const c=byUid(t.dataset.u),p=c.persons[+t.dataset.p]; p.i=normId(p.i); t.value=p.i; t.classList.toggle("miss",!p.i); t.classList.toggle("odd",!!p.i&&idOdd(p.i)); scheduleSave(); updateCounts() }
+  if(t.dataset.f==="i"){ const c=byUid(t.dataset.u),p=c.persons[+t.dataset.p]; p.i=normId(p.i); t.value=p.i; t.classList.toggle("miss",!p.i); t.classList.toggle("odd",!!p.i&&idOdd(p.i)); t.title=idOdd(p.i)?ID_TIP:""; scheduleSave(); updateCounts() }
   if(t.dataset.f==="no"){ const c=byUid(t.dataset.u); c.no=cl(c.no); if(/^\d{11}$/.test(c.no)){ c.mon=c.no.slice(0,5) } scheduleSave(); renderTable() }
   if(t.dataset.ck){ t.checked?sel.add(t.dataset.ck):sel.delete(t.dataset.ck); updateCounts() }
   if(t.dataset.selmon){ sortedCases(curTab).filter(c=>c.mon===t.dataset.selmon).forEach(c=>t.checked?sel.add(c.uid):sel.delete(c.uid)); renderTable() }
@@ -381,7 +382,7 @@ $("tbl").addEventListener("paste",e=>{
   if(lines.length<2) return;
   e.preventDefault();
   const all=[...document.querySelectorAll("#tbl .idin")]; let k=all.indexOf(t), n=0;
-  for(const v of lines){ const el=all[k++]; if(!el) break; const c=byUid(el.dataset.u); c.persons[+el.dataset.p].i=v; el.value=v; el.classList.remove("miss"); el.classList.toggle("odd",idOdd(v)); n++ }
+  for(const v of lines){ const el=all[k++]; if(!el) break; const c=byUid(el.dataset.u); c.persons[+el.dataset.p].i=v; el.value=v; el.classList.remove("miss"); el.classList.toggle("odd",idOdd(v)); el.title=idOdd(v)?ID_TIP:""; n++ }
   scheduleSave(); updateCounts(); toast(`已依序貼入 ${n} 個證號${lines.length>n?`（還有 ${lines.length-n} 個放不下，後面沒有證號欄了）`:""}`);
 });
 ["q","onlyMiss"].forEach(id=>$(id).addEventListener("input",renderTable));
