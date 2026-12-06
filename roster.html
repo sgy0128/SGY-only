@@ -304,27 +304,26 @@ function renderTabs(){
 function inp(c,cls,f,val,extra=""){ return `<input type="text" class="${cls}" data-u="${c.uid}" data-f="${f}" value="${esc(val)}" ${extra}>` }
 function renderTable(){
   const list=visibleCases(), byMon={}; list.forEach(c=>(byMon[c.mon||""]=byMon[c.mon||""]||[]).push(c));
-  let h=`<thead><tr><th></th><th>案件編號</th><th>證號</th><th>居留證號</th><th>受處分人</th><th>發生日期</th><th>承辦人</th><th>單位</th><th>建立時間</th><th></th></tr></thead><tbody>`;
+  let h=`<thead><tr><th>選取／刪除</th><th>案件編號</th><th>證號</th><th>居留證號</th><th>受處分人</th><th>發生日期</th><th>承辦人</th><th>單位</th><th>建立時間</th></tr></thead><tbody>`;
   const mons=Object.keys(byMon).sort();
-  if(!mons.length) h+=`<tr><td colspan="10" class="empty">${state.cases.length?"沒有符合的案件":"還沒有資料。可以按右上角「匯入系統列表」或「匯入既有清冊」，也可以在月份列按「＋新增案件」。"}</td></tr>`;
+  if(!mons.length) h+=`<tr><td colspan="9" class="empty">${state.cases.length?"沒有符合的案件":"還沒有資料。可以按右上角「匯入系統列表」或「匯入既有清冊」，也可以在月份列按「＋新增案件」。"}</td></tr>`;
   for(const m of mons){
     const cs=byMon[m];
-    h+=`<tr class="mh" data-mon="${m}"><td colspan="10"><b>${monLabel(m)}</b> <span class="hint" data-mc="${m}"></span>
+    h+=`<tr class="mh" data-mon="${m}"><td colspan="9"><b>${monLabel(m)}</b> <span class="hint" data-mc="${m}"></span>
       <button class="sm" data-addcase="${m}">＋新增案件</button><button class="sm" data-copymon="${m}">複製本月證號</button>
       <label class="hint" style="margin-left:8px"><input type="checkbox" data-selmon="${m}"> 全選本月</label></td></tr>`;
     for(const c of cs){
       const n=c.persons.length;
       c.persons.forEach((p,k)=>{
         h+=`<tr data-row="${c.uid}">`;
-        if(k===0) h+=`<td class="ck cs" rowspan="${n}"><input type="checkbox" data-ck="${c.uid}" ${sel.has(c.uid)?"checked":""}></td><td class="cs" rowspan="${n}">${inp(c,"w-no","no",c.no)}</td>`;
+        if(k===0) h+=`<td class="ck cs" rowspan="${n}" style="width:104px;white-space:nowrap"><input type="checkbox" data-ck="${c.uid}" ${sel.has(c.uid)?"checked":""}> <button class="sm danger" data-delcase="${c.uid}" title="刪除整個案件（含所有受處分人），刪除後可按「復原」" style="margin-left:6px;padding:4px 10px">刪除</button></td><td class="cs" rowspan="${n}">${inp(c,"w-no","no",c.no)}</td>`;
         h+=`<td><input type="text" class="idin w-id ${p.i?(idOdd(p.i)?"odd":""):"miss"}" ${idOdd(p.i)?`title="${ID_TIP}"`:""} data-u="${c.uid}" data-p="${k}" data-f="i" value="${esc(p.i)}" placeholder="證號"></td>`;
         h+=`<td><input type="text" class="w-id" data-u="${c.uid}" data-p="${k}" data-f="r" value="${esc(p.r||"")}"></td>`;
         h+=`<td><div style="display:flex;align-items:center;gap:2px;padding-right:4px"><input type="text" class="w-nm" data-u="${c.uid}" data-p="${k}" data-f="n" value="${esc(p.n)}" placeholder="受處分人" style="flex:1">`+
              (!p.n&&!p.i&&!p.r&&n>1?`<button class="sm danger" data-rmp="${c.uid}:${k}" title="刪除這個空白的受處分人列">×</button>`:"")+
              (k===n-1?`<button class="sm" data-addp="${c.uid}" title="這個案件再加一位受處分人">＋人</button>`:"")+`</div></td>`;
         if(k===0){
-          h+=`<td class="cs" rowspan="${n}">${inp(c,"w-dt","date",c.date)}</td><td class="cs" rowspan="${n}">${inp(c,"w-of","officer",c.officer)}</td><td class="cs" rowspan="${n}">${inp(c,"w-un","unit",c.unit)}</td><td class="cs" rowspan="${n}">${inp(c,"w-cr","created",c.created)}</td>`+
-             `<td class="act cs" rowspan="${n}"><button class="sm danger" data-delcase="${c.uid}" title="刪除整個案件（含所有受處分人）">刪除</button></td>`;
+          h+=`<td class="cs" rowspan="${n}">${inp(c,"w-dt","date",c.date)}</td><td class="cs" rowspan="${n}">${inp(c,"w-of","officer",c.officer)}</td><td class="cs" rowspan="${n}">${inp(c,"w-un","unit",c.unit)}</td><td class="cs" rowspan="${n}">${inp(c,"w-cr","created",c.created)}</td>`;
         }
         h+="</tr>";
       });
