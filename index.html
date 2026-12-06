@@ -62,6 +62,8 @@
   a.tool.register { --c: #2f855a; --cs: rgba(47,133,90,.14); }
   a.tool.ledger { --c: #b45309; --cs: rgba(180,83,9,.14); }
   :root[data-theme="dark"] a.tool.ledger { --c: #fbbf24; --cs: rgba(251,191,36,.16); }
+  a.tool.roster { --c: #4f46e5; --cs: rgba(79,70,229,.13); }
+  :root[data-theme="dark"] a.tool.roster { --c: #a5b4fc; --cs: rgba(165,180,252,.16); }
   a.tool.claim { --c: var(--teal); --cs: var(--teal-soft); }
   a.tool.filter { --c: var(--rose); --cs: var(--rose-soft); }
   a.tool.mobile { --c: var(--purple); --cs: var(--purple-soft); }
@@ -94,7 +96,7 @@
   <header class="top">
     <div class="wrap">
       <h1>SGY工具箱</h1>
-      <p class="sub">流水號核對、陳報單登記、破獲移轉卷登記、流水號管制表、破獲率試算（含手機版）、案件資料篩選、通聯費核銷，集中在這裡。選一個工具開始吧。</p>
+      <p class="sub">流水號核對、陳報單登記、破獲移轉卷登記、流水號管制表、破獲率試算（含手機版）、案件資料篩選、通聯費核銷、告誡清冊，集中在這裡。選一個工具開始吧。</p>
       <span class="badge"><span class="dot"></span>檔案預設只在你的瀏覽器內處理，不會上傳</span>
     </div>
   </header>
@@ -156,6 +158,15 @@
           <div class="tags"><span>月份核銷</span><span>憑證列印</span><span>Firebase 存檔</span></div>
           <span class="go">開啟工具 →</span>
         </a>
+        <a class="tool roster" href="roster.html" data-nav="roster.html">
+          <span class="ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/><circle cx="17" cy="17" r="3.2" fill="var(--panel)"/><path d="M17 15.5v3M15.5 17h3"/></svg>
+          </span>
+          <h2>告誡清冊</h2>
+          <p>匯入系統匯出的查緝案件列表，自動拆成一人一列、略過指定承辦人；證號補齊後可一次最多複製 100 個（一行一個），資料存在 Firebase。</p>
+          <div class="tags"><span>匯入系統列表</span><span>批量複製證號</span><span>Firebase 存檔</span></div>
+          <span class="go">開啟工具 →</span>
+        </a>
         <a class="tool filter" href="case-report-filter.html" data-nav="case-report-filter.html">
           <span class="ico" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>
@@ -190,6 +201,7 @@
           <li>「破獲率試算」的資料同樣存在這台電腦的這個瀏覽器裡，請定期按「備份 JSON」；匯入系統報表 .xls 不需要連網。</li>
           <li>「破獲率（手機）」只能看、不能改，數字來自電腦版「破獲率試算」同步到雲端的資料，需要連網；要先在電腦版輸入過一次才有資料。</li>
           <li>「通聯費核銷」的資料預設存在這台電腦的這個瀏覽器裡；在該頁「設定」貼上 Firebase 設定後會同步到 Firestore。列印時請在瀏覽器列印視窗把邊界設為「預設」、取消「頁首及頁尾」。</li>
+          <li>「告誡清冊」會存姓名與身分證字號，資料在 Firebase 的 sgy/roster。建議把 Firestore 規則改成需登入；批量複製每次最多 100 個，超過會分批，按「複製下一批」接著複製。匯入系統列表時，已在清冊裡的案件編號會略過，不會蓋掉你填好的證號。</li>
           <li>右上角可以切換深色或淺色，所有工具頁面會使用同一個主題。</li>
         </ul>
       </section>

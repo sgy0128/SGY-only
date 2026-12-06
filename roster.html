@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="zh-Hant-TW" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>告誡清冊</title>
+<script>(function(){var t=null,m=location.search.match(/[?&]theme=(dark|light)/);try{if(m){t=m[1];localStorage.setItem("pdf-tools-theme",t)}else t=localStorage.getItem("pdf-tools-theme")}catch(e){if(m)t=m[1]}document.documentElement.dataset.theme=t==="dark"?"dark":"light"})();</script>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#fbfcfe; --card:#ffffff; --ink:#19263a; --mute:#5d6b82; --line:#e3e9f2;
+  --acc:#2563eb; --acc-ink:#fff; --warn:#b45309; --ok:#15803d; --bad:#b91c1c; --hi:#e5eeff;
+  --th:#eef3fa; --cellbg:#f6f8fc; --miss:#fff4d6; --odd:#fde7ef;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0f1724; --card:#172133; --ink:#e7edf7; --mute:#94a3bb; --line:#2a3750;
+  --acc:#6b9bff; --acc-ink:#0f1724; --warn:#fbbf24; --ok:#4ade80; --bad:#ff8f8f; --hi:#1b2c52;
+  --th:#1d2a42; --cellbg:#132036; --miss:#3d3315; --odd:#3d1f2b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans TC","PingFang TC","Microsoft JhengHei","微軟正黑體",system-ui,sans-serif}
+header.top{background:var(--card);border-bottom:1px solid var(--line);padding:10px 24px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;position:sticky;top:0;z-index:20}
+header.top h1{font-size:1.25rem;margin:0 8px 0 0}
+a.home{color:var(--acc);text-decoration:none;font-weight:600;padding:6px 12px;border:1px solid var(--line);border-radius:999px;font-size:.85rem}
+a.home:hover{border-color:var(--acc)}
+.sp{flex:1}
+.chip{font-size:12px;padding:3px 10px;border-radius:999px;background:var(--th);color:var(--mute)}
+.chip.ok{background:rgba(34,181,115,.16);color:var(--ok)} .chip.warn{background:rgba(217,119,6,.16);color:var(--warn)} .chip.bad{background:rgba(220,38,38,.16);color:var(--bad)}
+button,select,input,textarea{font:inherit;color:var(--ink)}
+button{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 12px;cursor:pointer}
+button:hover{background:var(--hi)} button.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)} button.pri:hover{filter:brightness(.92);background:var(--acc)}
+button.sm{padding:2px 8px;font-size:12px;border-radius:6px} button.danger{color:var(--bad)}
+.theme-btn{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 12px;font-size:.85rem}
+.theme-btn svg{width:16px;height:16px} .theme-btn .i-sun,.theme-btn .lbl-light{display:none}
+:root[data-theme="dark"] .theme-btn .i-sun,:root[data-theme="dark"] .theme-btn .lbl-light{display:inline}
+:root[data-theme="dark"] .theme-btn .i-moon,:root[data-theme="dark"] .theme-btn .lbl-dark{display:none}
+select,input[type=text],input[type=search],input[type=password],input[type=email],textarea{border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:var(--card)}
+main{max-width:1280px;margin:0 auto;padding:14px 16px 80px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:12px}
+.hint{color:var(--mute);font-size:13px}
+.tblwrap{overflow:auto;max-height:calc(100vh - 215px);border:1px solid var(--line);border-radius:10px;background:var(--card)}
+table.r{border-collapse:separate;border-spacing:0;width:100%;min-width:1080px;font-size:14px}
+table.r th{position:sticky;top:0;z-index:5;background:var(--th);padding:6px 6px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);white-space:nowrap}
+table.r td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:0;vertical-align:middle;background:var(--card)}
+table.r td input[type=text]{width:100%;border:0;border-radius:0;background:transparent;padding:6px 7px;min-width:0}
+table.r td input[type=text]:focus{outline:2px solid var(--acc);outline-offset:-2px;background:var(--card)}
+table.r td.ck{text-align:center;width:34px} table.r td.act{text-align:center;width:54px}
+table.r td.cs{background:var(--cellbg)}
+tr.mh td{background:var(--hi);padding:7px 10px;position:sticky;top:31px;z-index:4;border-top:2px solid var(--line)}
+tr.mh button{margin-left:6px}
+input.idin.miss{background:var(--miss)!important} input.idin.odd{background:var(--odd)!important}
+.w-no{width:130px}.w-id{width:118px}.w-note{width:120px}.w-nm{width:150px}.w-dt{width:92px}.w-of{width:84px}.w-un{width:84px}.w-cr{width:150px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:10px;z-index:99;display:none;max-width:90vw;box-shadow:0 4px 16px rgba(0,0,0,.35)}
+#toast button{margin-left:12px;background:transparent;color:inherit;border-color:currentColor}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px 20px;max-width:860px;width:94%}
+dialog::backdrop{background:rgba(0,0,0,.4)} dialog h3{margin:0 0 8px}
+dialog label.f{display:block;font-size:13px;color:var(--mute);margin:10px 0 3px}
+dialog textarea{width:100%;min-height:110px;font-family:Consolas,monospace;font-size:12px}
+dialog input[type=text],dialog input[type=email],dialog input[type=password]{width:100%}
+.pv{max-height:44vh;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:8px}
+.pv table{border-collapse:collapse;width:100%;font-size:13px} .pv th,.pv td{border-bottom:1px solid var(--line);padding:3px 8px;text-align:left}
+.pv th{position:sticky;top:0;background:var(--th)}
+.stat{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.stat span{background:var(--th);border-radius:999px;padding:2px 12px;font-size:13px}
+.empty{padding:40px;text-align:center;color:var(--mute)}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="home" id="homeLink" href="index.html">← 工具箱</a>
+  <h1>告誡清冊</h1>
+  <span id="status" class="chip">載入中…</span>
+  <span class="sp"></span>
+  <button id="btnImpSys" class="pri">匯入系統列表</button>
+  <button id="btnImpOld">匯入既有清冊</button>
+  <button id="btnXlsx">匯出 Excel</button>
+  <button id="btnBackup">備份 / 還原</button>
+  <button id="btnSet">⚙ 設定</button>
+  <button class="theme-btn" id="themeBtn" type="button" aria-label="切換深色或淺色主題"><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="lbl-dark">深色</span><span class="lbl-light">淺色</span></button>
+</header>
+
+<main>
+  <div class="bar">
+    <label>年度 <select id="tabSel"></select></label>
+    <input type="search" id="q" placeholder="搜尋案件編號、姓名、證號、承辦人…" style="width:280px">
+    <label><input type="checkbox" id="onlyMiss"> 只看缺證號的案件</label>
+    <span class="sp"></span>
+    <span class="hint" id="sumLine"></span>
+  </div>
+
+  <div class="panel">
+    <div class="bar" style="margin:0">
+      <b>複製證號</b>
+      <button class="pri" id="btnCopyView">複製畫面上全部證號</button>
+      <button id="btnCopySel">複製勾選案件的證號（<span id="selN">0</span>）</button>
+      <button id="btnSelClear">取消勾選</button>
+      <label><input type="checkbox" id="optDedupe" checked> 去除重複</label>
+      <label>換行 <select id="optNl"><option value="crlf">Windows（CRLF）</option><option value="lf">一般（LF）</option></select></label>
+      <button id="btnNext" class="pri" style="display:none"></button>
+      <button id="btnShowList">看清單 / 手動複製</button>
+    </div>
+    <div class="hint" id="copyMsg" style="margin-top:6px">一行一個證號，空白的會自動略過；<b>每次最多複製 100 個</b>，超過會分批，按「複製下一批」接著複製。月份標題列也有「複製本月證號」。</div>
+  </div>
+
+  <div class="tblwrap"><table class="r" id="tbl"></table></div>
+</main>
+
+<div id="toast"></div>
+
+<dialog id="dlgImp">
+  <h3 id="impTitle">匯入</h3>
+  <div id="impHelp" class="hint"></div>
+  <div style="margin:10px 0"><input type="file" id="impFile" accept=".xlsx,.xlsm"></div>
+  <label class="f" id="impPasteLbl">或把列表整段複製後貼在這裡（含「案件編號」那一列標題更好）</label>
+  <textarea id="impPaste" placeholder="案件編號	案件來源	受處分人	發生日期	主責人員	主責單位	建立時間"></textarea>
+  <div class="row" style="margin-top:6px"><button id="impParse">解析貼上的內容</button></div>
+  <div id="impOut"></div>
+  <div style="display:flex;gap:8px;margin-top:14px"><span class="sp" style="flex:1"></span><button id="impCancel">取消</button><button class="pri" id="impOk" disabled>確認匯入</button></div>
+</dialog>
+
+<dialog id="dlgList">
+  <h3>證號清單</h3>
+  <div class="hint" id="listInfo"></div>
+  <textarea id="listTa" style="min-height:300px" readonly></textarea>
+  <div style="display:flex;gap:8px;margin-top:12px"><span style="flex:1"></span><button id="listCopy" class="pri">複製</button><button id="listClose">關閉</button></div>
+</dialog>
+
+<dialog id="dlgBackup">
+  <h3>備份 / 還原</h3>
+  <p class="hint">把全部清冊資料存成 JSON 檔，或從備份檔還原（會覆蓋目前資料）。</p>
+  <div style="display:flex;gap:10px;align-items:center"><button id="bkExport">下載備份檔</button><input type="file" id="bkFile" accept=".json,application/json"></div>
+  <div style="display:flex;margin-top:14px"><span style="flex:1"></span><button id="bkClose">關閉</button></div>
+</dialog>
+
+<dialog id="dlgSet">
+  <h3>設定</h3>
+  <label class="f">匯入系統列表時要忽略的承辦人（用逗號或空白分隔）</label>
+  <input type="text" id="setIgnore">
+  <h3 style="margin-top:18px">Firebase 儲存</h3>
+  <p class="hint" style="margin:0">預設已內建連線設定，資料存在集合與文件如下。要換成別的專案才需要貼 firebaseConfig。</p>
+  <div style="display:flex;gap:10px;align-items:center;margin-top:8px"><label>集合</label><input type="text" id="fbCol" style="width:140px"><label>文件</label><input type="text" id="fbDoc" style="width:160px"></div>
+  <label class="f">firebaseConfig（留空＝用內建；整段程式碼貼上也可以）</label>
+  <textarea id="fbCfg"></textarea>
+  <p class="hint" style="margin-top:8px"><b>注意：</b>這份清冊含姓名與身分證字號。Firestore 規則若是 <code>if true</code>，任何拿到網頁設定的人都讀得到。建議在規則改成「需登入」（<code>request.auth != null</code>），並到 Firebase 啟用 Email/密碼登入、建立一個帳號，連線時本頁會跳出登入視窗。</p>
+  <div style="display:flex;gap:8px;margin-top:12px"><button id="btnLogin">登入 Firebase 帳號…</button><span style="flex:1"></span><button id="setCancel">取消</button><button class="pri" id="setSave">儲存並重新連線</button></div>
+</dialog>
+
+<dialog id="dlgLogin" style="max-width:420px">
+  <h3>登入 Firebase</h3>
+  <div class="hint" id="loginMsg">這份資料需要登入才能讀寫。</div>
+  <label class="f">Email</label><input type="email" id="lgEmail" autocomplete="username">
+  <label class="f">密碼</label><input type="password" id="lgPw" autocomplete="current-password">
+  <div class="hint" id="lgErr" style="color:var(--bad);margin-top:6px"></div>
+  <div style="display:flex;gap:8px;margin-top:14px"><span style="flex:1"></span><button id="lgCancel">取消</button><button class="pri" id="lgOk">登入</button></div>
+</dialog>
+
+<script>
+"use strict";
+/* ================= 基本 ================= */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const LS_STATE="roster_state_v1", LS_FB="roster_fbcfg_v1", LS_FBPATH="roster_fbpath_v1", LS_OPT="roster_opt_v1";
+const BUILTIN_FB={apiKey:"AIzaSyCDU0fmfF6jUHMuzlTl5YzFZ0clvEjsth4",authDomain:"clearance-rate.firebaseapp.com",projectId:"clearance-rate",storageBucket:"clearance-rate.firebasestorage.app",messagingSenderId:"992680368557",appId:"1:992680368557:web:e2c60dfe77595f8f0ca924",measurementId:"G-BBZ63KDW0W"};
+const DEFAULT_IGNORE=["陳建宇","張育寧","王裕勳"];
+let state=null, curTab=null, sel=new Set(), db=null, cloudOk=false, saveTimer=null, lastList="", lastUndo=null;
+
+const cl=s=>String(s??"").replace(/ /g," ").replace(/\s+$|^\s+/g,"");
+const fw2hw=s=>s.replace(/[Ａ-Ｚａ-ｚ０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0));
+const normId=s=>fw2hw(cl(s)).replace(/[\s　]+/g,"").toUpperCase();
+const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
+const monLabel=m=>/^\d{5}$/.test(m)?`${+m.slice(0,3)}年${+m.slice(3)}月`:(m||"未分月");
+const idOdd=s=>s&&!/^[A-Z][12]\d{8}$/.test(s)&&!/^[A-Z][A-D89]\d{8}$/.test(s);
+
+function normalizeState(s){
+  s=s&&typeof s==="object"?s:{};
+  s.settings=s.settings||{}; if(!Array.isArray(s.settings.ignore)) s.settings.ignore=[...DEFAULT_IGNORE];
+  s.cases=Array.isArray(s.cases)?s.cases:[];
+  s.cases.forEach((c,i)=>{ c.uid=c.uid||uid(); c.persons=Array.isArray(c.persons)&&c.persons.length?c.persons:[{n:"",i:""}]; if(c.ord==null) c.ord=i; });
+  s.ord=Math.max(s.ord||0,...s.cases.map(c=>c.ord+1),0);
+  return s;
+}
+function loadLocal(){ try{ return normalizeState(JSON.parse(localStorage.getItem(LS_STATE))) }catch(e){ return normalizeState(null) } }
+const opt=()=>{try{return JSON.parse(localStorage.getItem(LS_OPT))||{}}catch(e){return {}}};
+const setOpt=o=>{try{localStorage.setItem(LS_OPT,JSON.stringify(Object.assign(opt(),o)))}catch(e){}};
+
+/* 姓名清單：用逗號分隔，只去掉「一模一樣」的重複（系統會把名單寫兩次）。
+   中文名與英文名（外籍人士）視為不同人，各佔一列。 */
+function splitNames(raw){
+  const out=[];
+  for(const n of String(raw||"").split(/[,，、;；\n]+/).map(cl).filter(Boolean)) if(!out.includes(n)) out.push(n);
+  return out;
+}
+
+/* ================= 儲存 / Firebase ================= */
+function setStatus(t,c){ const e=$("status"); e.textContent=t; e.className="chip "+(c||"") }
+function touch(){ state.updatedAt=Date.now() }
+function scheduleSave(){
+  touch(); try{localStorage.setItem(LS_STATE,JSON.stringify(state))}catch(e){}
+  if(!db||!cloudOk){ if(!db) setStatus("已存於本機","warn"); return }
+  setStatus("儲存中…"); clearTimeout(saveTimer);
+  saveTimer=setTimeout(async()=>{
+    try{ await docRef().set(JSON.parse(JSON.stringify(state))); setStatus("已同步 Firebase","ok") }
+    catch(e){ console.error(e); setStatus("Firebase 儲存失敗（已存本機）："+(e.code||""),"bad") }
+  },800);
+}
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=()=>no(new Error("載入失敗 "+src));document.head.appendChild(s)})}
+function parseCfg(txt){
+  txt=String(txt); const k=txt.indexOf("apiKey"); if(k<0) throw new Error("找不到 apiKey");
+  const i=txt.lastIndexOf("{",k), j=txt.indexOf("}",k); if(i<0||j<0) throw new Error("找不到 { }");
+  const body=txt.slice(i,j+1).replace(/\/\/.*$/gm,"");
+  try{return JSON.parse(body)}catch(e){}
+  return (new Function("return ("+body+")"))();
+}
+const fbPath=()=>{try{return JSON.parse(localStorage.getItem(LS_FBPATH))||{}}catch(e){return {}}};
+const docRef=()=>{const p=fbPath();return db.collection(p.col||"sgy").doc(p.doc||"roster")};
+async function loadCloud(){
+  const snap=await docRef().get();
+  if(snap.exists){
+    const cloud=normalizeState(snap.data());
+    if((state.updatedAt||0)>(cloud.updatedAt||0)+1000 && state.cases.length &&
+       !confirm("這台電腦裡有比雲端更新的資料（可能是上次沒連上網時輸入的）。\n\n按「確定」＝用這台電腦的資料覆蓋雲端\n按「取消」＝改用雲端的資料")){ state=cloud }
+    else if((state.updatedAt||0)>(cloud.updatedAt||0)+1000 && state.cases.length){ /* 保留本機，稍後存上雲端 */ }
+    else state=cloud;
+    try{localStorage.setItem(LS_STATE,JSON.stringify(state))}catch(e){}
+  }
+  cloudOk=true;
+  await docRef().set(JSON.parse(JSON.stringify(state)));
+  setStatus("已同步 Firebase","ok");
+}
+async function initFirebase(){
+  let raw=null; try{raw=localStorage.getItem(LS_FB)}catch(e){}
+  if(!raw) raw=JSON.stringify(BUILTIN_FB);
+  try{
+    setStatus("連線 Firebase…");
+    const cfg=parseCfg(raw);
+    if(!window.firebase){
+      await loadScript("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js");
+      await loadScript("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js");
+      await loadScript("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js");
+    }
+    if(!firebase.apps.length) firebase.initializeApp(cfg);
+    db=firebase.firestore();
+    try{ await new Promise(r=>{const u=firebase.auth().onAuthStateChanged(()=>{u();r()})}) }catch(e){}   // 等已存的登入狀態還原
+    try{ await loadCloud() }
+    catch(e){
+      if(e.code==="permission-denied" && !firebase.auth().currentUser){ setStatus("需要登入 Firebase","warn"); openLogin("這份資料需要登入才能讀寫。"); return }
+      throw e;
+    }
+  }catch(e){
+    console.error(e); db=null; cloudOk=false;
+    setStatus("Firebase 連線失敗，改存本機："+(e.code||e.message||e),"bad");
+  }
+}
+function openLogin(msg){ $("loginMsg").textContent=msg||""; $("lgErr").textContent=""; $("dlgLogin").showModal() }
+$("lgCancel").onclick=()=>$("dlgLogin").close();
+$("lgOk").onclick=async()=>{
+  try{
+    if(!window.firebase||!firebase.apps.length){ $("lgErr").textContent="Firebase 尚未載入"; return }
+    await firebase.auth().signInWithEmailAndPassword($("lgEmail").value.trim(),$("lgPw").value);
+    $("dlgLogin").close(); $("lgPw").value="";
+    await loadCloud(); renderAll();
+  }catch(e){ $("lgErr").textContent="登入失敗："+(e.code||e.message) }
+};
+
+/* ================= 畫面 ================= */
+function tabs(){ return [...new Set(state.cases.map(c=>c.tab).filter(Boolean))].sort((a,b)=>b-a) }
+function ensureTab(){ const t=tabs(); if(!t.includes(curTab)) curTab=t[0]||String(new Date().getFullYear()-1911) }
+function sortedCases(tab){ return state.cases.filter(c=>c.tab===tab).sort((a,b)=>(a.mon||"").localeCompare(b.mon||"")||(a.no||"").localeCompare(b.no||"")||a.ord-b.ord) }
+function visibleCases(){
+  const q=$("q").value.trim().toLowerCase(), miss=$("onlyMiss").checked;
+  return sortedCases(curTab).filter(c=>{
+    if(miss && !c.persons.some(p=>!p.i)) return false;
+    if(!q) return true;
+    return [c.no,c.note,c.officer,c.unit,c.date,...c.persons.flatMap(p=>[p.n,p.i])].some(x=>String(x||"").toLowerCase().includes(q));
+  });
+}
+function renderTabs(){
+  const t=tabs(); if(!t.includes(curTab)) t.push(curTab); t.sort((a,b)=>b-a);
+  $("tabSel").innerHTML=t.map(x=>`<option value="${x}" ${x===curTab?"selected":""}>${x} 年</option>`).join("");
+}
+function inp(c,cls,f,val,extra=""){ return `<input type="text" class="${cls}" data-u="${c.uid}" data-f="${f}" value="${esc(val)}" ${extra}>` }
+function renderTable(){
+  const list=visibleCases(), byMon={}; list.forEach(c=>(byMon[c.mon||""]=byMon[c.mon||""]||[]).push(c));
+  let h=`<thead><tr><th></th><th>案件編號</th><th>證號</th><th>備註</th><th>受處分人</th><th>發生日期</th><th>承辦人</th><th>單位</th><th>建立時間</th><th></th></tr></thead><tbody>`;
+  const mons=Object.keys(byMon).sort();
+  if(!mons.length) h+=`<tr><td colspan="10" class="empty">${state.cases.length?"沒有符合的案件":"還沒有資料。可以按右上角「匯入系統列表」或「匯入既有清冊」，也可以在月份列按「＋新增案件」。"}</td></tr>`;
+  for(const m of mons){
+    const cs=byMon[m];
+    h+=`<tr class="mh" data-mon="${m}"><td colspan="10"><b>${monLabel(m)}</b> <span class="hint" data-mc="${m}"></span>
+      <button class="sm" data-addcase="${m}">＋新增案件</button><button class="sm" data-copymon="${m}">複製本月證號</button>
+      <label class="hint" style="margin-left:8px"><input type="checkbox" data-selmon="${m}"> 全選本月</label></td></tr>`;
+    for(const c of cs){
+      const n=c.persons.length;
+      c.persons.forEach((p,k)=>{
+        h+=`<tr data-row="${c.uid}">`;
+        if(k===0) h+=`<td class="ck cs" rowspan="${n}"><input type="checkbox" data-ck="${c.uid}" ${sel.has(c.uid)?"checked":""}></td><td class="cs" rowspan="${n}">${inp(c,"w-no","no",c.no)}</td>`;
+        h+=`<td><input type="text" class="idin w-id ${p.i?(idOdd(p.i)?"odd":""):"miss"}" data-u="${c.uid}" data-p="${k}" data-f="i" value="${esc(p.i)}" placeholder="證號"></td>`;
+        if(k===0) h+=`<td class="cs" rowspan="${n}">${inp(c,"w-note","note",c.note)}</td>`;
+        h+=`<td><div style="display:flex;align-items:center;gap:2px;padding-right:4px"><input type="text" class="w-nm" data-u="${c.uid}" data-p="${k}" data-f="n" value="${esc(p.n)}" placeholder="受處分人" style="flex:1">`+
+             (!p.n&&!p.i&&n>1?`<button class="sm danger" data-rmp="${c.uid}:${k}" title="刪除這個空白的受處分人列">×</button>`:"")+
+             (k===n-1?`<button class="sm" data-addp="${c.uid}" title="這個案件再加一位受處分人">＋人</button>`:"")+`</div></td>`;
+        if(k===0){
+          h+=`<td class="cs" rowspan="${n}">${inp(c,"w-dt","date",c.date)}</td><td class="cs" rowspan="${n}">${inp(c,"w-of","officer",c.officer)}</td><td class="cs" rowspan="${n}">${inp(c,"w-un","unit",c.unit)}</td><td class="cs" rowspan="${n}">${inp(c,"w-cr","created",c.created)}</td>`+
+             `<td class="act cs" rowspan="${n}"><button class="sm danger" data-delcase="${c.uid}" title="刪除整個案件（含所有受處分人）">刪除</button></td>`;
+        }
+        h+="</tr>";
+      });
+    }
+  }
+  $("tbl").innerHTML=h+"</tbody>";
+  updateCounts();
+}
+function updateCounts(){
+  const all=sortedCases(curTab); let np=0,nm=0;
+  all.forEach(c=>c.persons.forEach(p=>{np++; if(!p.i) nm++}));
+  $("sumLine").textContent=`${curTab}年：${all.length} 件、${np} 人，缺證號 ${nm} 人`;
+  document.querySelectorAll("[data-mc]").forEach(e=>{
+    const cs=all.filter(c=>c.mon===e.dataset.mc); let p=0,m=0; cs.forEach(c=>c.persons.forEach(x=>{p++;if(!x.i)m++}));
+    e.textContent=`${cs.length} 件、${p} 人${m?`，缺證號 ${m}`:""}`;
+  });
+  $("selN").textContent=sel.size;
+}
+function renderAll(){ ensureTab(); renderTabs(); renderTable() }
+
+/* ---- 編輯 ---- */
+const byUid=u=>state.cases.find(c=>c.uid===u);
+$("tbl").addEventListener("input",e=>{
+  const t=e.target; if(!t.dataset||!t.dataset.u) return;
+  const c=byUid(t.dataset.u); if(!c) return;
+  if(t.dataset.p!=null){
+    const p=c.persons[+t.dataset.p]; if(t.dataset.f==="i"){ p.i=t.value; t.classList.toggle("miss",!p.i.trim()); t.classList.toggle("odd",!!p.i.trim()&&idOdd(normId(p.i))) } else p.n=t.value;
+  } else c[t.dataset.f]=t.value;
+  scheduleSave(); updateCounts();
+});
+$("tbl").addEventListener("change",e=>{
+  const t=e.target;
+  if(t.dataset.f==="i"){ const c=byUid(t.dataset.u),p=c.persons[+t.dataset.p]; p.i=normId(p.i); t.value=p.i; t.classList.toggle("miss",!p.i); t.classList.toggle("odd",!!p.i&&idOdd(p.i)); scheduleSave(); updateCounts() }
+  if(t.dataset.f==="no"){ const c=byUid(t.dataset.u); c.no=cl(c.no); if(/^\d{11}$/.test(c.no)){ c.mon=c.no.slice(0,5) } scheduleSave(); renderTable() }
+  if(t.dataset.ck){ t.checked?sel.add(t.dataset.ck):sel.delete(t.dataset.ck); updateCounts() }
+  if(t.dataset.selmon){ sortedCases(curTab).filter(c=>c.mon===t.dataset.selmon).forEach(c=>t.checked?sel.add(c.uid):sel.delete(c.uid)); renderTable() }
+});
+$("tbl").addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  if(b.dataset.delcase){
+    const i=state.cases.findIndex(c=>c.uid===b.dataset.delcase), c=state.cases[i]; if(i<0) return;
+    state.cases.splice(i,1); sel.delete(c.uid); scheduleSave(); renderTable();
+    toast(`已刪除案件 ${c.no||"（無案號）"}（${c.persons.length} 人）`,"復原",()=>{ state.cases.push(c); scheduleSave(); renderTable() });
+  }
+  if(b.dataset.addcase!=null){
+    const m=b.dataset.addcase; const c={uid:uid(),no:"",tab:curTab,mon:m,note:"",date:"",officer:"",unit:"土城分局",created:"",persons:[{n:"",i:""}],ord:state.ord++};
+    state.cases.push(c); scheduleSave(); renderTable();
+    const el=document.querySelector(`[data-u="${c.uid}"][data-f="no"]`); if(el){el.scrollIntoView({block:"center"});el.focus()}
+  }
+  if(b.dataset.addp){ byUid(b.dataset.addp).persons.push({n:"",i:""}); scheduleSave(); renderTable() }
+  if(b.dataset.rmp){ const [u,k]=b.dataset.rmp.split(":"); const c=byUid(u); const p=c.persons[+k]; if(p&&!p.n&&!p.i&&c.persons.length>1){ c.persons.splice(+k,1); scheduleSave(); renderTable() } }
+  if(b.dataset.copymon) copyIds(sortedCases(curTab).filter(c=>c.mon===b.dataset.copymon), monLabel(b.dataset.copymon));
+});
+/* 證號欄：Enter 跳下一格；貼上多行會依序填進下面的證號欄 */
+$("tbl").addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&e.target.classList.contains("idin")){ const all=[...document.querySelectorAll("#tbl .idin")]; const n=all[all.indexOf(e.target)+1]; if(n){n.focus();n.select()} e.preventDefault() }
+});
+$("tbl").addEventListener("paste",e=>{
+  const t=e.target; if(!t.classList||!t.classList.contains("idin")) return;
+  const txt=(e.clipboardData||window.clipboardData).getData("text"); const lines=txt.split(/\r?\n/).map(normId).filter(Boolean);
+  if(lines.length<2) return;
+  e.preventDefault();
+  const all=[...document.querySelectorAll("#tbl .idin")]; let k=all.indexOf(t), n=0;
+  for(const v of lines){ const el=all[k++]; if(!el) break; const c=byUid(el.dataset.u); c.persons[+el.dataset.p].i=v; el.value=v; el.classList.remove("miss"); el.classList.toggle("odd",idOdd(v)); n++ }
+  scheduleSave(); updateCounts(); toast(`已依序貼入 ${n} 個證號${lines.length>n?`（還有 ${lines.length-n} 個放不下，後面沒有證號欄了）`:""}`);
+});
+["q","onlyMiss"].forEach(id=>$(id).addEventListener("input",renderTable));
+$("tabSel").onchange=e=>{ curTab=e.target.value; sel.clear(); renderTable() };
+
+/* ================= 複製證號 ================= */
+function collectIds(cases){
+  const dd=$("optDedupe").checked, seen=new Set(), out=[]; let empty=0,dup=0;
+  for(const c of cases) for(const p of c.persons){
+    const v=normId(p.i); if(!v){empty++;continue}
+    if(dd&&seen.has(v)){dup++;continue} seen.add(v); out.push(v);
+  }
+  return {out,empty,dup};
+}
+async function copyText(text){
+  try{ if(navigator.clipboard&&window.isSecureContext){ await navigator.clipboard.writeText(text); return true } }catch(e){}
+  try{ const ta=document.createElement("textarea"); ta.value=text; ta.style.cssText="position:fixed;left:-9999px;top:0;opacity:0"; document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0,text.length); const ok=document.execCommand("copy"); ta.remove(); return ok }catch(e){ return false }
+}
+const MAX_COPY=100;                       // 對方系統一次最多吃 100 個
+const NL=()=>$("optNl").value==="lf"?"\n":"\r\n";
+let cp={ids:[],pos:0,label:"",empty:0,dup:0};
+async function copyIds(cases,label){
+  const {out,empty,dup}=collectIds(cases);
+  if(!out.length){ toast("沒有可複製的證號（都是空白）"); $("copyMsg").textContent="沒有可複製的證號。"; $("btnNext").style.display="none"; return }
+  cp={ids:out,pos:0,label,empty,dup};
+  await copyNext();
+}
+async function copyNext(){
+  const total=cp.ids.length, from=cp.pos, chunk=cp.ids.slice(from,from+MAX_COPY);
+  if(!chunk.length){ toast("已經全部複製完了"); return }
+  lastList=chunk.join(NL());
+  const ok=await copyText(lastList);
+  if(ok) cp.pos=from+chunk.length;
+  const left=total-cp.pos;
+  const range=total>MAX_COPY?`第 ${from+1}–${from+chunk.length} 個（共 ${total} 個，每次最多 ${MAX_COPY}）`:`${chunk.length} 個證號`;
+  const extra=(from===0?`${cp.dup?`，去除重複 ${cp.dup} 個`:""}${cp.empty?`，略過空白 ${cp.empty} 個`:""}`:"");
+  const msg=`${cp.label}：${ok?"已複製":"複製失敗，請按「看清單 / 手動複製」"} ${range}，一行一個${extra}`+(ok&&left>0?`。還有 ${left} 個，請按「複製下一批」`:(ok&&total>MAX_COPY?"。這是最後一批":""));
+  $("copyMsg").textContent=msg; toast(msg);
+  const nb=$("btnNext"); if(ok&&left>0){ nb.style.display=""; nb.textContent=`複製下一批（第 ${cp.pos+1}–${Math.min(cp.pos+MAX_COPY,total)} 個，共 ${total}）` } else nb.style.display="none";
+  if(!ok) showList();
+}
+function showList(){
+  if(!lastList){ const {out}=collectIds(visibleCases()); lastList=out.slice(0,MAX_COPY).join(NL()) }
+  const n=lastList?lastList.split(/\r?\n/).length:0;
+  $("listTa").value=lastList; $("listInfo").textContent=`這一批共 ${n} 行（每次最多 ${MAX_COPY} 個）。游標點進下面的框，Ctrl+A 全選、Ctrl+C 複製。`;
+  $("dlgList").showModal(); $("listTa").focus(); $("listTa").select();
+}
+$("btnCopyView").onclick=()=>copyIds(visibleCases(),"畫面上全部");
+$("btnCopySel").onclick=()=>{ if(!sel.size){toast("還沒勾選任何案件");return} copyIds(sortedCases(curTab).filter(c=>sel.has(c.uid)),"勾選的案件") };
+$("btnSelClear").onclick=()=>{ sel.clear(); renderTable() };
+$("btnShowList").onclick=()=>{ if(!cp.ids.length) lastList=""; showList() };
+$("btnNext").onclick=()=>copyNext();
+$("listClose").onclick=()=>$("dlgList").close();
+$("listCopy").onclick=async()=>{ const ok=await copyText($("listTa").value); toast(ok?"已複製":"複製失敗，請手動 Ctrl+C") };
+$("optDedupe").onchange=e=>setOpt({dedupe:e.target.checked}); $("optNl").onchange=e=>setOpt({nl:e.target.value});
+
+/* ================= toast ================= */
+let toastT=null;
+function toast(msg,btn,fn){
+  const t=$("toast"); t.innerHTML=esc(msg)+(btn?`<button id="toastBtn">${esc(btn)}</button>`:""); t.style.display="block";
+  if(btn) $("toastBtn").onclick=()=>{ fn(); t.style.display="none" };
+  clearTimeout(toastT); toastT=setTimeout(()=>t.style.display="none",btn?9000:4500);
+}
+
+/* ================= 讀 xlsx（不需連網） ================= */
+async function readZip(buf){
+  const dv=new DataView(buf),u8=new Uint8Array(buf); let e=u8.length-22;
+  while(e>=0&&dv.getUint32(e,true)!==0x06054b50) e--;
+  if(e<0) throw new Error("不是 xlsx 檔（.xls 舊格式請先另存成 .xlsx）");
+  const n=dv.getUint16(e+10,true); let p=dv.getUint32(e+16,true); const files={}, td=new TextDecoder();
+  for(let i=0;i<n;i++){
+    const nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cm=dv.getUint16(p+32,true);
+    files[td.decode(u8.slice(p+46,p+46+nl))]={m:dv.getUint16(p+10,true),cs:dv.getUint32(p+20,true),lo:dv.getUint32(p+42,true)};
+    p+=46+nl+el+cm;
+  }
+  return async name=>{
+    const f=files[name]; if(!f) return null;
+    const lp=f.lo,start=lp+30+dv.getUint16(lp+26,true)+dv.getUint16(lp+28,true), data=u8.slice(start,start+f.cs);
+    if(f.m===0) return td.decode(data);
+    if(typeof DecompressionStream==="undefined") throw new Error("這個瀏覽器不支援解壓縮，請改用新版 Chrome 或 Edge");
+    const s=new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return td.decode(new Uint8Array(await new Response(s).arrayBuffer()));
+  };
+}
+async function parseXlsx(buf){
+  const get=await readZip(buf), dp=new DOMParser(), X=s=>dp.parseFromString(s,"application/xml");
+  const wb=X(await get("xl/workbook.xml")), rels=X(await get("xl/_rels/workbook.xml.rels"));
+  const relMap={}; [...rels.getElementsByTagName("Relationship")].forEach(r=>relMap[r.getAttribute("Id")]=r.getAttribute("Target"));
+  const ssx=await get("xl/sharedStrings.xml"), ss=[];
+  if(ssx) [...X(ssx).getElementsByTagName("si")].forEach(si=>ss.push([...si.getElementsByTagName("t")].filter(t=>t.parentNode.nodeName!=="rPh").map(t=>t.textContent).join("")));
+  const sheets=[];
+  for(const s of [...wb.getElementsByTagName("sheet")]){
+    const rid=s.getAttribute("r:id")||s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id");
+    let tg=relMap[rid]||""; tg=tg.replace(/^\//,""); const path=tg.startsWith("xl/")?tg:"xl/"+tg;
+    const xml=await get(path); if(!xml) continue;
+    const rows=[];
+    for(const r of [...X(xml).getElementsByTagName("row")]){
+      const ri=+r.getAttribute("r")-1, arr=rows[ri]=[];
+      for(const c of [...r.getElementsByTagName("c")]){
+        const m=/^([A-Z]+)/.exec(c.getAttribute("r")); let ci=0; for(const ch of m[1]) ci=ci*26+ch.charCodeAt(0)-64; ci--;
+        const t=c.getAttribute("t"), v=c.getElementsByTagName("v")[0]; let val="";
+        if(t==="s") val=ss[+v.textContent]??""; else if(t==="inlineStr") val=[...c.getElementsByTagName("t")].map(x=>x.textContent).join(""); else if(v) val=v.textContent;
+        arr[ci]=val;
+      }
+    }
+    sheets.push({name:s.getAttribute("name"),rows:Array.from(rows,r=>r||[])});
+  }
+  return sheets;
+}
+function parseTsv(txt){ return txt.replace(/\r/g,"").split("\n").filter(l=>l.trim()).map(l=>l.split("\t")) }
+
+/* ================= 匯入 ================= */
+let impMode="sys", pending=null;
+function openImp(mode){
+  impMode=mode; pending=null; $("impOut").innerHTML=""; $("impOk").disabled=true; $("impFile").value=""; $("impPaste").value="";
+  $("impTitle").textContent=mode==="sys"?"匯入系統匯出的列表":"匯入既有清冊（告誡各月份統計表）";
+  $("impHelp").innerHTML=mode==="sys"
+    ?`規則：①承辦人在忽略名單的案件不匯入（目前：<b>${esc(state.settings.ignore.join("、")||"無")}</b>，可在設定修改）②受處分人以逗號分開，系統重複寫的會去掉，<b>一人一列</b>、證號先空白 ③沒有受處分人的案件不匯入 ④案件編號已經在清冊裡的會略過（不會蓋掉你填好的證號）。`
+    :`選你原本的清冊 Excel（工作表名稱要是年度，例如 115、114）。每個案件的證號會依序對到受處分人；案件編號已存在的會略過。`;
+  $("impPasteLbl").style.display=$("impPaste").style.display=$("impParse").style.display=mode==="sys"?"":"none";
+  $("dlgImp").showModal();
+}
+async function onImpFile(f){
+  try{
+    const sheets=await parseXlsx(await f.arrayBuffer());
+    if(impMode==="sys"){ const sh=sheets.find(s=>s.rows.some(r=>r.some(x=>cl(x)==="案件編號")))||sheets[0]; handleSys(sh.rows) }
+    else handleOld(sheets);
+  }catch(e){ console.error(e); $("impOut").innerHTML=`<div style="color:var(--bad);margin-top:8px">讀取失敗：${esc(e.message||e)}</div>` }
+}
+$("impFile").onchange=e=>{ if(e.target.files[0]) onImpFile(e.target.files[0]) };
+$("impParse").onclick=()=>{ const r=parseTsv($("impPaste").value); if(!r.length){toast("貼上區是空的");return} handleSys(r) };
+
+function handleSys(rows){
+  let hi=rows.findIndex(r=>r.some(x=>cl(x)==="案件編號")), col={no:0,names:2,date:3,officer:4,unit:5,created:6}, data;
+  if(hi>=0){ const h=rows[hi].map(cl); const f=k=>h.indexOf(k); col={no:f("案件編號"),names:f("受處分人"),date:f("發生日期"),officer:f("主責人員"),unit:f("主責單位"),created:f("建立時間")}; data=rows.slice(hi+1) } else data=rows;
+  const ig=new Set(state.settings.ignore), have=new Set(state.cases.map(c=>c.no).filter(Boolean));
+  const add=[],skip={ignored:[],noname:[],exists:[],badno:[]}, seen=new Set();
+  for(const r of data){
+    const no=cl(r[col.no]); if(!no) continue;
+    const officer=cl(r[col.officer]);
+    if(!/^\d{11}$/.test(no)){ skip.badno.push(no); continue }
+    if(ig.has(officer)){ skip.ignored.push({no,officer}); continue }
+    const names=splitNames(r[col.names]); if(!names.length){ skip.noname.push(no); continue }
+    if(have.has(no)||seen.has(no)){ skip.exists.push(no); continue } seen.add(no);
+    add.push({uid:uid(),no,tab:no.slice(0,3),mon:no.slice(0,5),note:"",date:cl(r[col.date]),officer,unit:cl(r[col.unit]),created:cl(r[col.created]),persons:names.map(n=>({n,i:""}))});
+  }
+  pending={add,skip}; showPreview(add,skip);
+}
+function handleOld(sheets){
+  const add=[],skip={exists:[],dupLegacy:[]}; const have=new Set(state.cases.map(c=>c.no).filter(Boolean));
+  const legacyKey=new Set(state.cases.filter(c=>!c.no).map(c=>c.tab+"|"+c.mon+"|"+c.persons.map(p=>p.i).join(",")));
+  for(const sh of sheets){
+    if(!/^\d{3}$/.test(cl(sh.name))) continue; const tab=cl(sh.name);
+    let mon="",cur=null; const cases=[];
+    const flush=()=>{ if(cur){cases.push(cur);cur=null} };
+    for(const r of sh.rows){
+      const A=cl(r[0]),B=cl(r[1]),C=normId(r[2]||"");
+      if(A){ flush(); mon=A }
+      if(B){ flush(); cur={no:B,mon,ids:[C],note:cl(r[3]),names:r[4],date:cl(r[5]),officer:cl(r[6]),unit:cl(r[7]),created:cl(r[8]).replace(/^(\d{3}\/\d{2}\/\d{2})(\d{2}:\d{2}:\d{2})$/,"$1 $2")} }
+      else if(C){ if(cur&&cur.mon===mon) cur.ids.push(C); else { flush(); cases.push({no:"",mon,ids:[C],note:cl(r[3]),names:r[4],date:"",officer:"",unit:"",created:""}) } }
+    }
+    flush();
+    for(const c of cases){
+      const names=splitNames(c.names), n=Math.max(names.length,c.ids.length,1), persons=[];
+      for(let k=0;k<n;k++) persons.push({n:names[k]||"",i:c.ids[k]||""});
+      if(c.no&&have.has(c.no)){ skip.exists.push(c.no); continue }
+      if(!c.no&&legacyKey.has(tab+"|"+c.mon+"|"+persons.map(p=>p.i).join(","))){ skip.dupLegacy.push(c.mon); continue }
+      add.push({uid:uid(),no:c.no,tab,mon:c.mon,note:c.note,date:c.date,officer:c.officer,unit:c.unit,created:c.created,persons});
+    }
+  }
+  pending={add,skip}; showPreview(add,skip);
+}
+function showPreview(add,skip){
+  const np=add.reduce((t,c)=>t+c.persons.length,0), S=[];
+  S.push(`<span><b>新增 ${add.length} 件、${np} 人</b></span>`);
+  if(skip.ignored) S.push(`<span>承辦人忽略 ${skip.ignored.length} 件</span>`);
+  if(skip.noname) S.push(`<span>無受處分人 ${skip.noname.length} 件</span>`);
+  if(skip.exists) S.push(`<span>已在清冊 ${skip.exists.length} 件</span>`);
+  if(skip.badno&&skip.badno.length) S.push(`<span style="color:var(--bad)">案件編號格式不符 ${skip.badno.length} 件</span>`);
+  if(skip.dupLegacy&&skip.dupLegacy.length) S.push(`<span>舊資料重複 ${skip.dupLegacy.length} 筆</span>`);
+  const det=(t,a)=>a&&a.length?`<details style="margin-top:6px"><summary class="hint">${t}（${a.length}）</summary><div class="hint">${a.map(x=>esc(typeof x==="string"?x:x.no+"　"+x.officer)).join("、")}</div></details>`:"";
+  $("impOut").innerHTML=`<div class="stat">${S.join("")}</div>`+det("忽略的承辦人案件",skip.ignored)+det("沒有受處分人",skip.noname)+det("已存在",skip.exists)+det("案件編號格式不符",skip.badno)+
+    (add.length?`<div class="pv"><table><thead><tr><th>案件編號</th><th>受處分人（一人一列）</th><th>承辦人</th><th>發生日期</th></tr></thead><tbody>${add.slice(0,300).map(c=>`<tr><td>${esc(c.no||"（舊資料）"+monLabel(c.mon))}</td><td>${esc(c.persons.map(p=>p.n||p.i).join("、"))}</td><td>${esc(c.officer)}</td><td>${esc(c.date)}</td></tr>`).join("")}</tbody></table></div>`:"");
+  $("impOk").disabled=!add.length;
+}
+$("impOk").onclick=()=>{
+  if(!pending||!pending.add.length) return;
+  pending.add.forEach(c=>{c.ord=state.ord++; state.cases.push(c)});
+  const first=pending.add[0].tab; scheduleSave(); $("dlgImp").close();
+  curTab=first; sel.clear(); renderAll(); toast(`已匯入 ${pending.add.length} 件`); pending=null;
+};
+$("impCancel").onclick=()=>$("dlgImp").close();
+$("btnImpSys").onclick=()=>openImp("sys"); $("btnImpOld").onclick=()=>openImp("old");
+
+/* ================= 匯出 Excel ================= */
+const CRC=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=u8=>{let c=0xFFFFFFFF;for(let i=0;i<u8.length;i++)c=CRC[(c^u8[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0};
+function zipStore(files){
+  const enc=new TextEncoder(),chunks=[],cen=[];let off=0;
+  const w16=(a,n)=>a.push(n&255,(n>>8)&255),w32=(a,n)=>a.push(n&255,(n>>8)&255,(n>>16)&255,(n>>>24)&255);
+  files.forEach(f=>{
+    const name=enc.encode(f.name),data=enc.encode(f.data),crc=crc32(data),h=[];
+    w32(h,0x04034b50);w16(h,20);w16(h,0x0800);w16(h,0);w16(h,0);w16(h,0x21);w32(h,crc);w32(h,data.length);w32(h,data.length);w16(h,name.length);w16(h,0);
+    chunks.push(new Uint8Array(h),name,data);
+    const c=[];w32(c,0x02014b50);w16(c,20);w16(c,20);w16(c,0x0800);w16(c,0);w16(c,0);w16(c,0x21);w32(c,crc);w32(c,data.length);w32(c,data.length);w16(c,name.length);w16(c,0);w16(c,0);w16(c,0);w16(c,0);w32(c,0);w32(c,off);
+    cen.push(new Uint8Array(c),name); off+=h.length+name.length+data.length;
+  });
+  let cl2=0;cen.forEach(x=>cl2+=x.length);
+  const e=[];w32(e,0x06054b50);w16(e,0);w16(e,0);w16(e,files.length);w16(e,files.length);w32(e,cl2);w32(e,off);w16(e,0);
+  return new Blob([...chunks,...cen,new Uint8Array(e)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+const xe=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"");
+const COLW=[9,19.8,19.8,18.5,36.2,17,11.1,13.4,24.6];
+function exportXlsx(){
+  const T=tabs(); if(!T.length){toast("沒有資料可匯出");return}
+  const sheets=T.map(tab=>{
+    const rows=[],merges=[]; const mons=[...new Set(sortedCases(tab).map(c=>c.mon))].sort();
+    for(const m of mons){
+      const start=rows.length;
+      for(const c of sortedCases(tab).filter(c=>c.mon===m)) c.persons.forEach((p,k)=>{
+        const f=k===0; rows.push([rows.length===start?m:"",f?c.no:"",p.i||"",f?c.note:"",p.n||"",f?c.date:"",f?c.officer:"",f?c.unit:"",f?c.created:""]);
+      });
+      if(rows.length-start>1) merges.push([start,rows.length-1]);
+    }
+    const sx=rows.map((r,ri)=>`<row r="${ri+1}" ht="19.5" customHeight="1">${r.map((v,ci)=>{const ref=String.fromCharCode(65+ci)+(ri+1),s=ci===4?2:1;return v===""?`<c r="${ref}" s="${s}"/>`:`<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`}).join("")}</row>`).join("");
+    return {name:tab,xml:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="18.75"/><cols>${COLW.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${sx}</sheetData>${merges.length?`<mergeCells count="${merges.length}">${merges.map(([a,b])=>`<mergeCell ref="A${a+1}:A${b+1}"/>`).join("")}</mergeCells>`:""}<pageMargins left="0.5" right="0.5" top="0.5" bottom="0.5" header="0.3" footer="0.3"/></worksheet>`};
+  });
+  const NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"', R="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const bd='<border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border>';
+  const xf=h=>`<xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${h}" vertical="center"/></xf>`;
+  const files=[
+    {name:"[Content_Types].xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`},
+    {name:"_rels/.rels",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+    {name:"xl/workbook.xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook ${NS} xmlns:r="${R}"><bookViews><workbookView/></bookViews><sheets>${sheets.map((s,i)=>`<sheet name="${xe(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("")}</sheets></workbook>`},
+    {name:"xl/_rels/workbook.xml.rels",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join("")}<Relationship Id="rId${sheets.length+1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`},
+    {name:"xl/styles.xml",data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet ${NS}><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><sz val="14"/><name val="Microsoft JhengHei UI"/><family val="2"/><charset val="136"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${bd}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${xf("center")}${xf("left")}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`},
+    ...sheets.map((s,i)=>({name:`xl/worksheets/sheet${i+1}.xml`,data:s.xml}))
+  ];
+  const a=document.createElement("a"); a.href=URL.createObjectURL(zipStore(files)); a.download="告誡各月份統計表.xlsx"; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
+}
+$("btnXlsx").onclick=exportXlsx;
+
+/* ================= 備份 / 設定 / 主題 ================= */
+function download(name,text,type){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type:type+";charset=utf-8"})); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500) }
+$("btnBackup").onclick=()=>$("dlgBackup").showModal(); $("bkClose").onclick=()=>$("dlgBackup").close();
+$("bkExport").onclick=()=>download("告誡清冊備份.json",JSON.stringify(state),"application/json");
+$("bkFile").onchange=async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  try{ const s=normalizeState(JSON.parse(await f.text())); if(!confirm("要用備份檔覆蓋目前所有資料嗎？")) return; state=s; scheduleSave(); $("dlgBackup").close(); sel.clear(); renderAll() }
+  catch(err){ alert("備份檔無法讀取") } e.target.value="";
+};
+$("btnSet").onclick=()=>{
+  $("setIgnore").value=state.settings.ignore.join("、"); const p=fbPath(); $("fbCol").value=p.col||"sgy"; $("fbDoc").value=p.doc||"roster";
+  let raw=""; try{raw=localStorage.getItem(LS_FB)||""}catch(e){} $("fbCfg").value=raw; $("dlgSet").showModal();
+};
+$("setCancel").onclick=()=>$("dlgSet").close();
+$("btnLogin").onclick=()=>{ if(!db){alert("要先連上 Firebase 才能登入（請看上方狀態標籤）");return} openLogin("登入後才能讀寫受規則保護的資料。") };
+$("setSave").onclick=async()=>{
+  state.settings.ignore=$("setIgnore").value.split(/[,，、\s]+/).map(cl).filter(Boolean);
+  const cfg=$("fbCfg").value.trim();
+  try{ if(cfg){parseCfg(cfg);localStorage.setItem(LS_FB,cfg)} else localStorage.removeItem(LS_FB) }catch(e){ alert("firebaseConfig 格式無法解析"); return }
+  try{localStorage.setItem(LS_FBPATH,JSON.stringify({col:$("fbCol").value.trim()||"sgy",doc:$("fbDoc").value.trim()||"roster"}))}catch(e){}
+  $("dlgSet").close(); db=null; cloudOk=false; scheduleSave(); await initFirebase(); renderAll();
+};
+const curTheme=()=>document.documentElement.dataset.theme==="dark"?"dark":"light";
+const syncHome=()=>{$("homeLink").href="index.html?theme="+curTheme()};
+$("themeBtn").onclick=()=>{const n=curTheme()==="dark"?"light":"dark";document.documentElement.dataset.theme=n;try{localStorage.setItem("pdf-tools-theme",n)}catch(e){}syncHome()};
+syncHome();
+
+/* ================= 啟動 ================= */
+(async function(){
+  const o=opt(); if(o.dedupe===false) $("optDedupe").checked=false; if(o.nl==="lf"||o.nl==="crlf") $("optNl").value=o.nl;
+  state=loadLocal(); renderAll();
+  await initFirebase(); renderAll();
+})();
+</script>
+</body>
+</html>
