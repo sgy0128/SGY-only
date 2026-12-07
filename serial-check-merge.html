@@ -106,6 +106,28 @@
     background: color-mix(in srgb, var(--accent) 14%, transparent); border: 4px dashed var(--accent); }
   #dropOv.show { display: flex; }
   #dropOv b { padding: 16px 28px; border-radius: 12px; background: var(--panel); color: var(--accent); font-size: 1.3rem; box-shadow: 0 8px 28px rgba(0,0,0,.25); }
+
+  /* ===== 書盒標籤 ===== */
+  .lblset .row { align-items: flex-end; }
+  .lblset input[type=text] { width: 12em; }
+  .lblset input[type=number] { width: 6em; }
+  .lwrap { container-type: inline-size; width: 100%; max-width: 900px; aspect-ratio: 29.7 / 21; margin-top: 12px; border: 1px solid var(--line); background: #fff; }
+  /* 版面比照原本的標籤檔：每欄 6.88cm、高 19.05cm（A4 橫向 29.7×21cm，置中）；切割線一路畫到紙邊，方便對準裁紙機 */
+  .lsheet { position: relative; width: 100%; height: 100%; background: #fff; color: #000; overflow: hidden; }
+  .lcol { position: absolute; top: 4.762%; height: 90.714%; width: 23.165%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    font-weight: 700; font-size: 4.276cqw; line-height: 8.315cqw; font-family: "Microsoft JhengHei UI", "Microsoft JhengHei", "Noto Sans TC", "PingFang TC", sans-serif; overflow: hidden; }
+  .lcol p { margin: 0; white-space: nowrap; }
+  .lv { position: absolute; top: 0; bottom: 0; width: 0; border-left: .3mm solid #000; }
+  .lh { position: absolute; left: 0; right: 0; height: 0; border-top: .3mm solid #000; }
+  #lblPrint { display: none; }
+  @page { size: A4 landscape; margin: 0; }
+  @media print {
+    body.lblp .topbar, body.lblp main, body.lblp #dropOv { display: none !important; }
+    body.lblp { background: #fff; }
+    body.lblp #lblPrint { display: block; }
+    body.lblp #lblPrint .lwrap { width: 29.7cm; height: 21cm; max-width: none; margin: 0; border: 0; page-break-after: always; break-after: page; }
+    body.lblp #lblPrint .lwrap:last-child { page-break-after: auto; break-after: auto; }
+  }
 </style>
 </head>
 <body>
@@ -207,7 +229,25 @@
     <p class="hint">合併時只放入「有勾選採用」的檔案（同一流水號預設只留一個），依流水號由小到大排列。缺號補齊後再把新檔案拖進來，重新合併即可。</p>
     <div id="msg" role="status" style="margin-top:12px"></div>
   </section>
+
+  <section class="lblset">
+    <h2>5. 書盒標籤（每月統計完後列印）</h2>
+    <div class="row">
+      <label>年（民國）<input id="lbY" type="number" min="1" max="999"></label>
+      <label>月<input id="lbM" type="number" min="1" max="12"></label>
+      <label>標題文字<input id="lbT" type="text" value="移送書" spellcheck="false"></label>
+      <label>書盒數（標籤張數）<input id="lbN" type="number" min="1" max="40" value="2"></label>
+      <label>從第幾欄開始貼
+        <select id="lbS"><option value="1">第 1 欄</option><option value="2" selected>第 2 欄</option><option value="3">第 3 欄</option><option value="4">第 4 欄</option></select>
+      </label>
+      <label style="flex-direction:row;align-items:center;gap:6px;color:var(--fg);cursor:pointer;white-space:nowrap"><input type="checkbox" id="lbNo" checked style="width:16px;height:16px;accent-color:var(--accent)">加編號 ① ②</label>
+      <button class="primary" id="lbPrint" type="button">列印標籤</button>
+    </div>
+    <p class="hint">年、月會跟著上面「從流水號管制表帶入月份」自動帶入，沒選時預設是上個月，也可以自己改。一張 A4（橫向）有 4 欄，每欄一個書盒（每欄 6.88 cm 寬），超過 4 欄會自動多印一張。切割線（直線）一路畫到紙的上下邊，方便對準裁紙機。列印時請把邊界設為「無」、縮放 100%。</p>
+    <div id="lbPrev"></div>
+  </section>
 </main>
+<div id="lblPrint" aria-hidden="true"></div>
 
 <script>
 (function () {
@@ -614,6 +654,43 @@
   window.addEventListener("focus", buildMonths);
   window.addEventListener("sc-cloud", buildMonths);
   window.addEventListener("storage", function (e) { if (e.key === "serialControl.v1") buildMonths(); });
+  /* ---------- 書盒標籤 ---------- */
+  var CIRC = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳", LK = "serial-label-v1";
+  function lblInit() {
+    var d = new Date(), m = d.getMonth() || 12, y = d.getFullYear() - 1911 - (d.getMonth() ? 0 : 1);
+    $("#lbY").value = y; $("#lbM").value = m;
+    try { var o = JSON.parse(localStorage.getItem(LK) || "null"); if (o) { if (o.t !== undefined) $("#lbT").value = o.t; if (o.n) $("#lbN").value = o.n; if (o.s) $("#lbS").value = o.s; if (o.no !== undefined) $("#lbNo").checked = !!o.no; } } catch (e) {}
+  }
+  function lblSave() { try { localStorage.setItem(LK, JSON.stringify({ t: $("#lbT").value, n: $("#lbN").value, s: $("#lbS").value, no: $("#lbNo").checked })); } catch (e) {} }
+  function lblSheets() {
+    var y = $("#lbY").value.trim(), m = $("#lbM").value.trim(), t = $("#lbT").value.trim(), n = Math.max(1, Math.min(40, parseInt($("#lbN").value, 10) || 1)),
+      st = Math.max(1, Math.min(4, parseInt($("#lbS").value, 10) || 1)), numbered = $("#lbNo").checked;
+    var tSize = Math.min(4.276, 21 / Math.max(1, t.length)), X0 = 1.1, CW = 6.88, PW = 29.7;
+    function col(i, ci) {
+      var pos = ' style="left:' + ((X0 + ci * CW) / PW * 100).toFixed(3) + '%"';
+      if (i === null) return '';
+      return '<div class="lcol"' + pos + '><p>' + esc(y) + '</p><p>年</p><p>' + esc(m) + '</p><p>月</p>' + (t ? '<p style="font-size:' + tSize.toFixed(3) + 'cqw">' + esc(t) + '</p>' : "") +
+        (numbered && n > 1 ? '<p>' + (i <= CIRC.length ? CIRC[i - 1] : i) + '</p>' : "") + '</div>';
+    }
+    var slots = []; for (var k = 1; k < st; k++) slots.push(null); for (var i = 1; i <= n; i++) slots.push(i);
+    while (slots.length % 4) slots.push(null);
+    var out = [];
+    var lines = "";
+    for (var c = 0; c <= 4; c++) lines += '<i class="lv" style="left:' + ((X0 + c * CW) / PW * 100).toFixed(3) + '%"></i>';
+    lines += '<i class="lh" style="top:' + (1 / 21 * 100).toFixed(3) + '%"></i><i class="lh" style="top:' + (20.05 / 21 * 100).toFixed(3) + '%"></i>';
+    for (var p = 0; p < slots.length; p += 4) out.push('<div class="lwrap"><div class="lsheet">' + lines + slots.slice(p, p + 4).map(col).join("") + '</div></div>');
+    return out;
+  }
+  function lblRender() { var sh = lblSheets(); $("#lbPrev").innerHTML = sh.length > 1 ? sh[0] + '<p class="hint">共 ' + sh.length + ' 張，這裡只預覽第一張。</p>' : sh[0]; }
+  function lblSyncMonth() { var k = $("#scMonth").value; if (k) { var p = k.split("-"); $("#lbY").value = +p[0]; $("#lbM").value = +p[1]; } lblRender(); }
+  ["lbY", "lbM", "lbT", "lbN", "lbS", "lbNo"].forEach(function (id) { $("#" + id).addEventListener("input", function () { lblSave(); lblRender(); }); $("#" + id).addEventListener("change", function () { lblSave(); lblRender(); }); });
+  $("#scMonth").addEventListener("change", lblSyncMonth);
+  $("#lbPrint").addEventListener("click", function () {
+    $("#lblPrint").innerHTML = lblSheets().join(""); document.body.classList.add("lblp");
+    var done = function () { document.body.classList.remove("lblp"); window.removeEventListener("afterprint", done); };
+    window.addEventListener("afterprint", done); window.print();
+  });
+
   $("#cols").value = "10";
   buildMonths();
   load();
@@ -622,6 +699,7 @@
   $("#even").addEventListener("change", function () { try { localStorage.setItem("serial-check-even", this.checked ? "1" : "0"); } catch (e) {} });
   if (!window.PDFLib) show("無法載入 PDF 處理元件，請確認網路連線後重新整理頁面。", true);
   render();
+  lblInit(); lblSyncMonth();
 })();
 </script>
 <script>
