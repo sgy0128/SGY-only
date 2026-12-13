@@ -310,6 +310,11 @@
       <span>放開就會自動加入；可一次放多個檔案，也可以點這裡選擇檔案。</span>
     </div>
     <input id="pdfIn" type="file" accept="application/pdf,.pdf" multiple hidden>
+    <div class="row" style="margin-top:10px">
+      <button id="impBtn" type="button">匯入之前下載的 Excel／CSV…</button>
+      <input id="impIn" type="file" accept=".xlsx,.xls,.csv" multiple hidden>
+    </div>
+    <p class="hint">把這頁下載的「陳報單登記」檔案（或欄位標題相同的登記表）讀回下面的表格，可以繼續修改、比對、傳送和重新下載。匯入的資料沒有掃描圖片。</p>
     <div class="row">
       <span id="fileInfo" class="hint" style="margin:0"></span>
       <button id="stopOcr" type="button" hidden>停止辨識</button>
@@ -320,7 +325,7 @@
   </section>
 
   <section class="work" id="work" hidden>
-    <div class="viewer" id="viewer"><img id="pageImg" alt="目前頁面（點一下放大）"></div>
+    <div class="viewer" id="viewer"><img id="pageImg" alt="目前頁面（點一下放大）"><p class="hint" id="impNote" style="padding:16px" hidden>這一筆是從檔案匯入的，沒有掃描圖片。可以在右邊直接修改欄位。</p></div>
     <div class="box" id="panel">
       <div class="nav">
         <button id="prev" type="button">◀ 上一頁</button>
@@ -1024,7 +1029,7 @@
       if (n) lsSet(KEY_FIX, JSON.stringify(f));
     } catch (e) {}
   }
-  function aiVis() { const on = aiReady(); $("#aiPage").hidden = !on; $("#aiTxtBox").hidden = !on; $("#hintRow").hidden = !on; }
+  function aiVis() { const on = aiReady() && !(pages[cur] && pages[cur].imported); $("#aiPage").hidden = !on; $("#aiTxtBox").hidden = !on; $("#hintRow").hidden = !on; }
   /* ---- API 用量：每次回應的 usageMetadata 累加，按太平洋時間的日期存在這個瀏覽器 ---- */
   const KEY_USE = "pdf-register-usage";
   const ptDay = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
@@ -1438,7 +1443,7 @@
   async function aiAllRun() {
     if (aiBusy || ocrRunning) { show("目前正在處理，等它跑完再按。", "warn"); return; }
     if (!aiReady()) { show("請先勾選「啟用 AI 讀取」並貼上金鑰。", "warn"); return; }
-    const todo = pages.filter((r) => r.status === "ok" && !r.aiDone && !r.skip);
+    const todo = pages.filter((r) => r.status === "ok" && !r.aiDone && !r.skip && !r.imported);
     if (!todo.length) { show("沒有需要 AI 讀取的頁面（都已讀過、略過，或還沒辨識完）。"); return; }
     aiBusy = true; aiStop = false; hide();
     $("#aiStop").hidden = false; $("#aiAll").disabled = true; $("#progBar").hidden = false; $("#prog").style.width = "0%";
@@ -1583,7 +1588,82 @@
   window.addEventListener("dragenter", (e) => { if (!hasFiles(e)) return; e.preventDefault(); depth++; ov.classList.add("show"); drop.classList.add("over"); });
   window.addEventListener("dragover", (e) => { if (hasFiles(e)) e.preventDefault(); });
   window.addEventListener("dragleave", (e) => { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) endOver(); });
-  window.addEventListener("drop", (e) => { endOver(); if (!hasFiles(e)) return; e.preventDefault(); addPdfs(e.dataTransfer.files); });
+  window.addEventListener("drop", (e) => {
+    endOver(); if (!hasFiles(e) || e.defaultPrevented) return; e.preventDefault();
+    const all = Array.from(e.dataTransfer.files), sheets = all.filter((f) => /\.(xlsx|xls|csv)$/i.test(f.name)), rest = all.filter((f) => !sheets.includes(f));
+    if (sheets.length) importFiles(sheets).then(() => { if (rest.length) addPdfs(rest); }); else addPdfs(rest);
+  });
+  /* ================= 匯入 Excel / CSV ================= */
+  const impKey = (r) => JSON.stringify(derive(r).map((v) => String(v == null ? "" : v)).concat(r.type));
+  const impNorm = (v) => String(v == null ? "" : v).replace(/[\s　]+/g, "").toUpperCase();
+  function impDate(v) {
+    const s = String(v).trim(); if (!s) return "";
+    if (/^\d{5}(\.\d+)?$/.test(s)) { const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(+s) * 864e5); return d.getUTCFullYear() + "/" + String(d.getUTCMonth() + 1).padStart(2, "0") + "/" + String(d.getUTCDate()).padStart(2, "0"); }
+    return normDate(s) || s;
+  }
+  /* 一張工作表 → 多筆紀錄；找不到標題列回傳 null */
+  function impSheet(rows, label) {
+    let h = -1, col = {};
+    for (let i = 0; i < Math.min(10, rows.length) && h < 0; i++) {
+      const m = {};
+      (rows[i] || []).forEach((v, j) => { const t = impNorm(v); if (t && !(t in m)) m[t] = j; });
+      if ("承辦人" in m && ("E化案號" in m || "案件編號" in m)) { h = i; col = m; }
+    }
+    if (h < 0) return null;
+    const out = [];
+    for (let i = h + 1; i < rows.length; i++) {
+      const row = rows[i] || [];
+      const get = (...names) => { for (const n of names) if (n in col) return String(row[col[n]] == null ? "" : row[col[n]]).trim(); return ""; };
+      const who = get("承辦人"), code = get("E化案號", "案件編號").toUpperCase(), occNo = get("發生案號"), caseNo = get("發生文號"), real = get("實際承辦人"), cat = get("案類"), docNo = get("文號"), date = impDate(get("收文日期")), jur = get("管轄");
+      if (!(who || code || occNo || caseNo || docNo)) continue;
+      const tn0 = get("類型");
+      const type = tn0 === "移轉" || "管轄" in col ? "xfer" : tn0 === "破獲" ? "cap" : tn0 === "發生" ? "occ"
+        : real && !roster.includes(real) && destFind(real) ? "xfer" : cat || docNo ? "cap" : "occ";
+      const rec = mkRec(-1, out.length + 1, label);
+      const dest = jur || real;
+      Object.assign(rec, { src: label + " 第 " + (i + 1) + " 列", nameDate: "", imported: true, status: "ok", type, who, code, occNo, caseNo, cat, docNo, date,
+        realWho: type === "xfer" ? dest : real && real !== who ? real : "", sticky: type === "xfer" || !!(real && real !== who) });
+      ["type", "code", "who", "date", "occNo", "caseNo", "realWho", "cat", "docNo", "sticky"].forEach((k) => (rec.touched[k] = true));
+      out.push(rec);
+    }
+    return out;
+  }
+  async function importFiles(list) {
+    hide();
+    const msgs = [], seen = new Set(pages.map(impKey)), before = pages.length; let bad = false;
+    for (const f of list) {
+      try {
+        if (!window.XLSX) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
+        const buf = await f.arrayBuffer();
+        let wb;
+        if (/\.csv$/i.test(f.name)) {
+          let text; try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); } catch (e) { text = new TextDecoder("big5").decode(buf); }
+          wb = XLSX.read(text.replace(/^﻿/, ""), { type: "string", raw: true });
+        } else wb = XLSX.read(new Uint8Array(buf), { type: "array" });
+        let found = false, add = [], dup = 0;
+        for (const name of wb.SheetNames) {
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: "" });
+          const recs = impSheet(rows, f.name + (wb.SheetNames.length > 1 ? "「" + name + "」" : ""));
+          if (!recs) continue;
+          found = true;
+          recs.forEach((r) => { if (seen.has(impKey(r))) dup++; else add.push(r); });
+        }
+        if (!found) { bad = true; msgs.push("「" + f.name + "」找不到標題列（要有「承辦人」和「E化案號」）。"); continue; }
+        add.forEach((r) => { pages.push(r); });
+        add.forEach((r) => seen.add(impKey(r)));
+        msgs.push("「" + f.name + "」匯入 " + add.length + " 筆" + (dup ? "（另有 " + dup + " 筆和表格裡完全相同，沒有重複加入）" : "") + "。");
+      } catch (e) { bad = true; msgs.push("「" + f.name + "」讀取失敗：" + (e && e.message ? e.message : e)); }
+    }
+    if (pages.length > before) {
+      $("#fileInfo").textContent = "已加入 " + pages.length + " 筆";
+      $("#work").hidden = false; $("#tblBox").hidden = false;
+      go(before); $("#work").scrollIntoView({ block: "start" });
+    }
+    show(msgs.join(" "), bad ? "warn" : "");
+  }
+  $("#impBtn").addEventListener("click", () => $("#impIn").click());
+  $("#impIn").addEventListener("change", function () { const l = Array.from(this.files); this.value = ""; if (l.length) importFiles(l); });
+
   /* ================= 表單 ================= */
   const F = { occNo: $("#occNo"), code: $("#code"), who: $("#who"), date: $("#date"), caseNo: $("#caseNo"), realWho: $("#realWho"), cat: $("#cat"), docNo: $("#docNo") };
   function setImg(el, src) { if (src) { el.src = src; el.hidden = false; } else { el.removeAttribute("src"); el.hidden = true; } }
@@ -1613,14 +1693,14 @@
   }
   function renderForm() {
     const r = pages[cur]; if (!r) return;
-    $("#pageImg").src = r.img || ""; $("#pgNo").textContent = (cur + 1) + " / " + pages.length + "　" + r.src;
+    setImg($("#pageImg"), r.img); $("#impNote").hidden = !r.imported; $("#catOcr").hidden = !!r.imported; $("#pgNo").textContent = (cur + 1) + " / " + pages.length + "　" + r.src;
     document.querySelectorAll("input[name=type]").forEach((x) => (x.checked = x.value === r.type));
     $("#codeLb").textContent = r.type === "cap" ? "E化案號（案件編號）" : "E化案號";
     F.code.value = r.code; setImg($("#codeImg"), r.codeImg);
     const stn = r.code.length === 15 ? STN[r.code.slice(10, 12)] : ""; $("#codeStn").textContent = stn ? stn + "派出所" : "";
     const fl = r.codeFlags || []; $("#fCode").classList.toggle("uncertain", fl.length > 0 || (r.status === "ok" && !r.code) || !!(r.aiFilled && r.aiFilled.code));
     const nlw = notInList(r.code);
-    $("#codeNote").textContent = (fl.length ? "請對照上方圖片核對：" + fl.join("、") : r.code ? (r.codeSoft || "已依案號規則校正。") : "") + (nlw ? "　⚠ 這個案號不在你貼的案件列表中，請再對照原件確認。" : "");
+    $("#codeNote").textContent = (fl.length ? "請對照上方圖片核對：" + fl.join("、") : r.code ? (r.codeSoft || (r.imported ? "" : "已依案號規則校正。")) : "") + (nlw ? "　⚠ 這個案號不在你貼的案件列表中，請再對照原件確認。" : "");
     if (nlw) $("#fCode").classList.add("uncertain");
     F.who.value = r.who; setImg($("#stripImg"), r.showFull && r.stripFull ? r.stripFull : r.strip);
     { const h = $("#stripHint"), sw = r.stripFull && r.strip !== r.stripFull; h.hidden = !sw; h.textContent = r.showFull ? "目前是完整右下角，點圖片縮回手寫處。" : "已放大到手寫處；點圖片可看完整右下角。"; } $("#whoHint").value = r.whoHint || "";
@@ -1679,7 +1759,7 @@
   $("#catOcr").addEventListener("click", () => { const r = pages[cur]; if (r) { r.touched.cat = false; runCat(r); } });
   bind("docNo", (r) => { r.docNo = F.docNo.value.replace(/\D/g, ""); r.docFlag = ""; $("#fDoc").classList.remove("uncertain"); $("#docNote").textContent = ""; });
   F.date.addEventListener("blur", () => { const r = pages[cur]; if (!r) return; const d = normDate(F.date.value); if (d) { r.date = d; F.date.value = d; renderTable(); } });
-  document.querySelectorAll("input[name=type]").forEach((x) => x.addEventListener("change", () => { const r = pages[cur]; if (!r) return; const was = r.type; r.type = x.value; r.touched.type = true; if (r.type === "xfer") { r.sticky = true; if (roster.includes(r.realWho)) r.realWho = ""; } else if (was === "xfer" && !roster.includes(r.realWho)) { r.realWho = ""; r.sticky = false; } renderForm(); if ((r.type === "cap" || r.type === "xfer") && !r.cat && !r.touched.cat && r.status === "ok") runCat(r); }));
+  document.querySelectorAll("input[name=type]").forEach((x) => x.addEventListener("change", () => { const r = pages[cur]; if (!r) return; const was = r.type; r.type = x.value; r.touched.type = true; if (r.type === "xfer") { r.sticky = true; if (roster.includes(r.realWho)) r.realWho = ""; } else if (was === "xfer" && !roster.includes(r.realWho)) { r.realWho = ""; r.sticky = false; } renderForm(); if ((r.type === "cap" || r.type === "xfer") && !r.cat && !r.touched.cat && r.status === "ok" && !r.imported) runCat(r); }));
   $("#sticky").addEventListener("change", () => { const r = pages[cur]; r.sticky = $("#sticky").checked; r.touched.sticky = true; renderForm(); });
   $("#skip").addEventListener("change", () => { pages[cur].skip = $("#skip").checked; renderTable(); });
   function whoEnter(key, next) {
@@ -1720,6 +1800,8 @@
   $("#tbl tbody").addEventListener("click", (e) => { const tr = e.target.closest("tr"); if (tr) go(+tr.dataset.i); });
   const HEAD = ["承辦人", "E化案號", "發生案號", "發生文號", "實際承辦人", "案類", "文號", "收文日期"];
   const rowsOut = () => pages.filter((r) => !r.skip).map(derive);
+  const TYPE_NAME = { occ: "發生", cap: "破獲", xfer: "移轉" };
+  const fileRows = () => [HEAD.concat("類型")].concat(pages.filter((r) => !r.skip).map((r) => derive(r).concat(TYPE_NAME[r.type] || "發生")));
   function remember() {
     learnFixes();
     try { const set = new Set(JSON.parse(lsGet(KEY_C) || "[]")); pages.forEach((r) => { if ((r.type === "cap" || r.type === "xfer") && r.cat) set.add(r.cat); }); lsSet(KEY_C, JSON.stringify(Array.from(set).slice(-60))); fillCats(); } catch (e) {}
@@ -1738,21 +1820,21 @@
   function dl(blob, name) { const u = URL.createObjectURL(blob), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 20000); }
   $("#csvBtn").addEventListener("click", () => {
     remember();
-    const t = [HEAD].concat(rowsOut()).map((r) => r.map(csvEsc).join(",")).join("\r\n");
+    const t = fileRows().map((r) => r.map(csvEsc).join(",")).join("\r\n");
     dl(new Blob(["﻿" + t], { type: "text/csv;charset=utf-8" }), "陳報單登記.csv");
   });
   $("#xlsxBtn").addEventListener("click", async () => {
     remember();
     try {
       if (!window.XLSX) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
-      const aoa = [HEAD].concat(rowsOut().map((r) => r.map((c, j) => {
+      const aoa = fileRows().map((r, i) => !i ? r : r.map((c, j) => {
         if (j === 7 && /^\d{4}\/\d\d\/\d\d$/.test(c)) { const p = c.split("/"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
         if ((j === 3 || j === 6) && /^\d+$/.test(c)) return +c;
         return c;
-      })));
+      }));
       const ws = XLSX.utils.aoa_to_sheet(aoa, { cellDates: true });
       for (let i = 1; i < aoa.length; i++) { const c = ws[XLSX.utils.encode_cell({ r: i, c: 7 })]; if (c && c.t === "d") c.z = "yyyy/mm/dd"; }
-      ws["!cols"] = [10, 18, 18, 12, 12, 12, 12, 12].map((w) => ({ wch: w }));
+      ws["!cols"] = [10, 18, 18, 12, 12, 12, 12, 12, 8].map((w) => ({ wch: w }));
       const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "登記"); XLSX.writeFile(wb, "陳報單登記.xlsx");
     } catch (e) { show("無法產生 Excel（" + (e && e.message ? e.message : e) + "），請改用「複製」或「下載 CSV」。", "warn"); }
   });
