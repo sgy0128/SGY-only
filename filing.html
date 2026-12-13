@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>留檔歸檔｜SGY工具箱</title>
+<script>(function(){var t=null,m=location.search.match(/[?&]theme=(dark|light)/);try{if(m){t=m[1];localStorage.setItem("pdf-tools-theme",t)}else t=localStorage.getItem("pdf-tools-theme")}catch(e){if(m)t=m[1]}document.documentElement.dataset.theme=t==="dark"?"dark":"light"})();</script>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #fbfcfe; --panel: #ffffff; --fg: #19263a; --muted: #5d6b82; --line: #e3e9f2;
+    --sky: #eaf3ff; --shadow: rgba(25, 38, 58, .06); --shadow-h: rgba(25, 38, 58, .14);
+    --blue: #2563eb; --blue-soft: #e5eeff;
+    --teal: #0a8277; --teal-soft: #d9f4ef;
+    --orange: #d65a0a; --orange-soft: #ffe9d6;
+    --purple: #6d3fd6; --purple-soft: #ece5fb;
+    --rose: #c2255c; --rose-soft: #fde7ef;
+    --accent: #2563eb;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0f1724; --panel: #172133; --fg: #e7edf7; --muted: #94a3bb; --line: #2a3750;
+    --sky: #14233f; --shadow: rgba(0, 0, 0, .3); --shadow-h: rgba(0, 0, 0, .5);
+    --blue: #6b9bff; --blue-soft: #1b2c52;
+    --teal: #3fc4b5; --teal-soft: #153a38;
+    --orange: #ff9a55; --orange-soft: #402a17;
+    --purple: #b79cff; --purple-soft: #2a2150;
+    --rose: #ff8fb1; --rose-soft: #3d1f2b;
+    --accent: #6b9bff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .home { color: var(--fg); text-decoration: none; font-weight: 700; }
+  .theme-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border: 1px solid var(--line);
+    border-radius: 999px; background: var(--panel); color: var(--fg); font: inherit; font-size: .88rem; cursor: pointer; }
+  .theme-btn:hover { border-color: var(--accent); }
+  .theme-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .theme-btn svg { width: 16px; height: 16px; }
+  .theme-btn .i-sun, .theme-btn .lbl-light { display: none; }
+  :root[data-theme="dark"] .theme-btn .i-sun { display: inline; }
+  :root[data-theme="dark"] .theme-btn .lbl-light { display: inline; }
+  :root[data-theme="dark"] .theme-btn .i-moon, :root[data-theme="dark"] .theme-btn .lbl-dark { display: none; }
+  main { max-width: 720px; margin: 0 auto; padding: 20px 16px 64px; }
+  h1 { font-size: 1.5rem; margin: 0 0 16px; }
+  h2 { font-size: 1rem; margin: 24px 0 8px; }
+  main button { font: inherit; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--fg); cursor: pointer; }
+  main button:hover:not(:disabled) { border-color: var(--accent); }
+  main button:disabled { opacity: .45; cursor: default; }
+  #drop { border: 2px dashed var(--muted); border-radius: 12px; padding: 32px; text-align: center; background: var(--panel); cursor: pointer; }
+  #drop.over { border-color: var(--accent); background: var(--blue-soft); }
+  #units { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .rename { font: inherit; width: min(70%, 420px); padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--fg); }
+  ul { padding-left: 20px; line-height: 2; word-break: break-all; }
+  #queue { list-style: none; padding-left: 0; }
+  .error { color: var(--rose); }
+  .muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="topbar"><a class="home" id="home" href="index.html">← SGY工具箱</a><button class="theme-btn" id="themeBtn" type="button" aria-label="切換深色或淺色主題" title="切換深色或淺色主題"><svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="lbl-dark">深色</span><span class="lbl-light">淺色</span></button></div>
+<main>
+<h1>留檔歸檔</h1>
+<button id="pick">選擇「留檔」資料夾</button>
+<span id="rootName" class="muted">尚未選擇</span>
+
+<h2>1. 放入檔案</h2>
+<p><button id="watch">監看下載資料夾</button>
+<span id="watchName" class="muted">新增的檔案會自動出現在清單</span><br>
+<label class="muted"><input id="old" type="checkbox"> 也列出原本就有的檔案</label></p>
+<div id="drop">把檔案拖到這裡，或點一下選取</div>
+<p class="muted">要改名就直接在框裡打字（副檔名不用打），改好按單位按鈕。</p>
+<ul id="queue"></ul>
+<button id="clear" hidden>清空清單</button>
+
+<h2>2. 點選單位（按下即存檔）</h2>
+<div id="units"></div>
+
+<h2>紀錄</h2>
+<p class="muted">檔案會移到單位資料夾。</p>
+<ul id="log"></ul>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let root = null, queue = [], busy = false;
+
+function log(text, isError) {
+  const li = document.createElement('li');
+  li.textContent = text;
+  if (isError) li.className = 'error';
+  $('log').prepend(li);
+}
+
+// 記住上次選的資料夾
+function store(mode, action) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('filing-tool', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('s');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const req = action(open.result.transaction('s', mode).objectStore('s'));
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    };
+  });
+}
+
+// 拆成主檔名與副檔名
+function split(name) {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
+}
+
+function finalName(item) {
+  const typed = (item.rename || '').trim();
+  return typed ? typed + split(item.name)[1] : item.name;
+}
+
+function updateButtons() {
+  const ready = !busy && queue.some(i => i.checked);
+  document.querySelectorAll('#units button').forEach(b => b.disabled = !ready);
+}
+
+function refresh() {
+  $('queue').replaceChildren(...queue.map(item => {
+    const li = document.createElement('li'), box = document.createElement('input'), text = document.createElement('input');
+    const [base, ext] = split(item.name);
+    box.type = 'checkbox';
+    box.checked = item.checked;
+    box.onchange = () => { item.checked = box.checked; updateButtons(); };
+    text.className = 'rename';
+    text.value = item.rename ?? base;
+    text.title = `原檔名：${item.name}`;
+    text.onfocus = () => text.select();
+    text.oninput = () => { item.rename = text.value; item.checked = box.checked = true; updateButtons(); };
+    box.disabled = text.disabled = busy;
+    li.append(box, ' ', text, ` ${ext}`);
+    return li;
+  }));
+  $('clear').hidden = !queue.length;
+  updateButtons();
+}
+
+async function useRoot(handle) {
+  const names = [];
+  for await (const entry of handle.values()) {
+    if (entry.kind === 'directory') names.push(entry.name);
+  }
+  names.sort((a, b) => a.localeCompare(b, 'zh-Hant'));
+  root = handle;
+  $('rootName').textContent = `目前：${handle.name}（${names.length} 個單位）`;
+  $('units').replaceChildren(...names.map(name => {
+    const b = document.createElement('button');
+    b.textContent = name;
+    b.onclick = () => save(name);
+    return b;
+  }));
+  if (!names.length) log('這個資料夾裡沒有任何單位資料夾', true);
+  refresh();
+}
+
+async function exists(dir, name) {
+  try { await dir.getFileHandle(name); return true; }
+  catch (e) {
+    if (e.name === 'NotFoundError') return false;
+    if (e.name === 'TypeMismatchError') return true;
+    throw e;
+  }
+}
+
+async function freeName(dir, original) {
+  const dot = original.lastIndexOf('.');
+  const ext = dot > 0 ? original.slice(dot) : '';
+  const base = (dot > 0 ? original.slice(0, dot) : original).replace(/\s*\(\d+\)$/, '');
+  let name = base + ext;
+  for (let n = 1; await exists(dir, name); n++) name = `${base}(${n})${ext}`;
+  return name;
+}
+
+// 刪除原檔；瀏覽器可能要求允許編輯
+async function removeOriginal(handle) {
+  if (await handle.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new Error('未允許編輯原檔');
+  await handle.remove();
+}
+
+function logLeftover(text, handle) {
+  log(text + ' ', true);
+  const li = $('log').firstChild, b = document.createElement('button');
+  b.textContent = '刪除原檔';
+  b.onclick = async () => {
+    try {
+      await removeOriginal(handle);
+      li.className = '';
+      li.textContent = `已刪除原檔：${handle.name}`;
+    } catch (e) {
+      log(`原檔刪不掉：${handle.name}（${e.message}）`, true);
+    }
+  };
+  li.append(b);
+}
+
+async function save(unit) {
+  if (busy) return;
+  busy = true;
+  refresh();
+  const batch = queue.filter(i => i.checked);
+  try {
+    // 先趁按鈕剛按下時取得編輯權限
+    for (const item of batch) {
+      if (item.handle) await item.handle.requestPermission({ mode: 'readwrite' }).catch(() => {});
+    }
+    const dir = await root.getDirectoryHandle(unit);
+    for (const item of batch) {
+      try {
+        if (item.handle && await exists(dir, item.name) &&
+            await item.handle.isSameEntry(await dir.getFileHandle(item.name))) {
+          queue = queue.filter(i => i !== item);
+          log(`略過：${item.name} 已經在「${unit}」`, true);
+          continue;
+        }
+        const file = item.handle ? await item.handle.getFile() : item.file;
+        const name = await freeName(dir, finalName(item));
+        const target = await dir.getFileHandle(name, { create: true });
+        const writer = await target.createWritable();
+        await writer.write(file);
+        await writer.close();
+        // 確認寫入完整才刪原檔
+        if ((await target.getFile()).size !== file.size) throw new Error('存檔大小不符，原檔保留');
+        queue = queue.filter(i => i !== item);
+        if (!item.handle) {
+          log(`已複製（原檔保留）：${unit}／${name}`, true);
+          continue;
+        }
+        try {
+          await removeOriginal(item.handle);
+          log(`已移動：${unit}／${name}`);
+        } catch (e) {
+          logLeftover(`已存到 ${unit}／${name}，原檔還在`, item.handle);
+        }
+      } catch (e) {
+        log(`失敗：${item.name}（${e.message}）`, true);
+      }
+    }
+  } catch (e) {
+    log(`無法開啟「${unit}」：${e.message}`, true);
+  }
+  busy = false;
+  refresh();
+}
+
+function add(items) {
+  queue.push(...items.map(i => ({ checked: true, ...i })));
+  refresh();
+}
+
+$('pick').onclick = async () => {
+  if (busy) return;
+  if (!window.showDirectoryPicker) return log('這個瀏覽器不支援，請改用 Edge 或 Chrome', true);
+  try {
+    const handle = await showDirectoryPicker({ mode: 'readwrite' });
+    await useRoot(handle);
+    store('readwrite', s => s.put(handle, 'root')).catch(() => {});
+  } catch (e) {
+    if (e.name !== 'AbortError') log(`無法開啟資料夾：${e.message}`, true);
+  }
+};
+$('drop').onclick = async () => {
+  if (!window.showOpenFilePicker) return log('這個瀏覽器不支援，請改用 Edge 或 Chrome', true);
+  try {
+    const handles = await showOpenFilePicker({ multiple: true });
+    add(handles.map(h => ({ name: h.name, handle: h })));
+  } catch (e) {
+    if (e.name !== 'AbortError') log(`無法選取檔案：${e.message}`, true);
+  }
+};
+// 監看資料夾：每 2 秒比對一次
+let watched = null, before = new Set();
+const ignored = /^(~\$|\.)|^(desktop\.ini|thumbs\.db)$|\.(crdownload|partial|tmp|download|lnk|html)$/i;
+
+async function listFiles(dir) {
+  const files = new Map();
+  for await (const entry of dir.values()) {
+    if (entry.kind === 'file' && !ignored.test(entry.name)) files.set(entry.name, entry);
+  }
+  return files;
+}
+
+async function scan() {
+  // 正在打字改名時先不更新清單，避免中斷輸入
+  if (!watched || busy || document.activeElement?.className === 'rename') return;
+  const dir = watched;
+  let files;
+  try { files = await listFiles(dir); } catch (e) { return; }
+  if (busy || dir !== watched || document.activeElement?.className === 'rename') return;
+  // 消失過的檔名再出現時，視為新檔案
+  for (const name of before) if (!files.has(name)) before.delete(name);
+  const show = [...files.keys()].filter(n => $('old').checked || !before.has(n));
+  const kept = queue.filter(i => !i.watched || show.includes(i.name));
+  const listed = new Set(kept.filter(i => i.watched).map(i => i.name));
+  const added = show.filter(n => !listed.has(n))
+    .map(n => ({ name: n, handle: files.get(n), watched: true, checked: false }));
+  if (added.length || kept.length !== queue.length) {
+    queue = kept.concat(added);
+    refresh();
+  }
+}
+
+$('watch').onclick = async () => {
+  if (busy) return;
+  if (!window.showDirectoryPicker) return log('這個瀏覽器不支援，請改用 Edge 或 Chrome', true);
+  try {
+    const dir = await showDirectoryPicker({ id: 'watch', mode: 'readwrite', startIn: 'downloads' });
+    before = new Set((await listFiles(dir)).keys());
+    watched = dir;
+    queue = queue.filter(i => !i.watched);
+    $('watchName').textContent = `監看中：${dir.name}`;
+    refresh();
+    await scan();
+  } catch (e) {
+    if (e.name !== 'AbortError') log(`無法監看資料夾：${e.message}`, true);
+  }
+};
+$('old').onchange = scan;
+setInterval(scan, 2000);
+
+$('clear').onclick = () => { if (!busy) { queue = []; refresh(); } };
+addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').classList.remove('over'); });
+addEventListener('drop', async e => {
+  e.preventDefault();
+  $('drop').classList.remove('over');
+  // 必須在任何 await 之前取出，否則拖曳資料會失效
+  const pending = [...e.dataTransfer.items].filter(i => i.kind === 'file').map(i => ({
+    file: i.getAsFile(),
+    handle: i.getAsFileSystemHandle ? i.getAsFileSystemHandle().catch(() => null) : null
+  }));
+  const items = [];
+  for (const p of pending) {
+    const handle = await p.handle;
+    if (handle && handle.kind !== 'file') continue;
+    items.push({ name: p.file.name, file: p.file, handle });
+  }
+  add(items);
+});
+
+// 有記住的資料夾時，多一顆「沿用上次」按鈕
+store('readonly', s => s.get('root')).then(handle => {
+  if (!handle) return;
+  const b = document.createElement('button');
+  b.textContent = `沿用上次：${handle.name}`;
+  b.onclick = async () => {
+    try {
+      if (await handle.requestPermission({ mode: 'readwrite' }) === 'granted') {
+        await useRoot(handle);
+        b.remove();
+      }
+    } catch (e) {
+      log(`無法開啟上次的資料夾：${e.message}`, true);
+    }
+  };
+  $('pick').before(b, ' ');
+}).catch(() => {});
+
+function syncTheme() { $('home').href = 'index.html?theme=' + document.documentElement.dataset.theme; }
+$('themeBtn').onclick = () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('pdf-tools-theme', next); } catch (e) {}
+  syncTheme();
+};
+syncTheme();
+</script>
+</body>
+</html>
