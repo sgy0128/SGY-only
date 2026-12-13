@@ -73,6 +73,10 @@
 <ul id="queue"></ul>
 <button id="clear" hidden>清空清單</button>
 
+<p><button id="print" disabled>列印勾選檔案</button>
+<span class="muted">要印請先按這裡，再按單位歸檔。列印視窗請選雙面。可印 PDF、JPG、PNG。</span></p>
+<iframe id="printFrame" title="列印用" style="position:fixed;width:0;height:0;border:0"></iframe>
+
 <h2>2. 點選單位（按下即存檔）</h2>
 <div id="units"></div>
 
@@ -120,6 +124,7 @@ function finalName(item) {
 function updateButtons() {
   const ready = !busy && queue.some(i => i.checked);
   document.querySelectorAll('#units button').forEach(b => b.disabled = !ready);
+  $('print').disabled = busy || !queue.some(i => i.checked);
 }
 
 function refresh() {
@@ -361,6 +366,83 @@ store('readonly', s => s.get('root')).then(handle => {
   };
   $('pick').before(b, ' ');
 }).catch(() => {});
+
+// 列印：勾選的檔案併成一份 PDF 連續列印
+let pdfLib = null, printUrl = null;
+function loadPdfLib() {
+  return pdfLib ||= new Promise((resolve, reject) => {
+    if (window.PDFLib) return resolve(window.PDFLib);
+    const script = document.createElement('script');
+    script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
+    script.onload = () => resolve(window.PDFLib);
+    script.onerror = () => { pdfLib = null; script.remove(); reject(new Error('列印元件載入失敗，請確認網路')); };
+    document.head.append(script);
+  });
+}
+
+async function addToPrint(doc, file, name) {
+  const ext = split(name)[1].toLowerCase();
+  if (ext === '.pdf') {
+    const source = await PDFLib.PDFDocument.load(await file.arrayBuffer());
+    (await doc.copyPages(source, source.getPageIndices())).forEach(page => doc.addPage(page));
+  } else if (['.jpg', '.jpeg', '.png'].includes(ext)) {
+    const bytes = await file.arrayBuffer();
+    const image = ext === '.png' ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+    const [w, h] = image.width > image.height ? [841.89, 595.28] : [595.28, 841.89];
+    const size = image.scaleToFit(w - 40, h - 40);
+    doc.addPage([w, h]).drawImage(image, { x: (w - size.width) / 2, y: (h - size.height) / 2, ...size });
+  } else {
+    throw new Error('這種格式不能在網頁列印');
+  }
+}
+
+$('print').onclick = async () => {
+  if (busy) return;
+  busy = true;
+  refresh();
+  try {
+    await loadPdfLib();
+    const doc = await PDFLib.PDFDocument.create();
+    let count = 0;
+    for (const item of queue.filter(i => i.checked)) {
+      try {
+        const file = item.handle ? await item.handle.getFile() : item.file;
+        await addToPrint(doc, file, item.name);
+        count++;
+      } catch (e) {
+        log(`沒有印：${item.name}（${e.message}）`, true);
+      }
+    }
+    if (count) {
+      if (printUrl) URL.revokeObjectURL(printUrl);
+      printUrl = URL.createObjectURL(new Blob([await doc.save()], { type: 'application/pdf' }));
+      const frame = $('printFrame');
+      frame.onload = () => {
+        try { frame.contentWindow.focus(); frame.contentWindow.print(); }
+        catch (e) { showPrintLink(); }
+      };
+      frame.src = printUrl;
+      log(`已送出列印畫面：${count} 個檔案、${doc.getPageCount()} 頁`);
+      showPrintLink();
+    }
+  } catch (e) {
+    log(`列印失敗：${e.message}`, true);
+  }
+  busy = false;
+  refresh();
+};
+
+// 列印視窗沒跳出來時的備用連結
+function showPrintLink() {
+  $('printLink')?.closest('li').remove();
+  log('列印視窗沒跳出來的話：');
+  const a = document.createElement('a');
+  a.id = 'printLink';
+  a.href = printUrl;
+  a.target = '_blank';
+  a.textContent = '點這裡打開，再按 Ctrl+P';
+  $('log').firstChild.append(a);
+}
 
 function syncTheme() { $('home').href = 'index.html?theme=' + document.documentElement.dataset.theme; }
 $('themeBtn').onclick = () => {
