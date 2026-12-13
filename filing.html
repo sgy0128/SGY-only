@@ -73,8 +73,8 @@
 <ul id="queue"></ul>
 <button id="clear" hidden>清空清單</button>
 
-<p><button id="print" disabled>列印勾選檔案</button>
-<span class="muted">要印請先按這裡，再按單位歸檔。列印視窗請選雙面。可印 PDF、JPG、PNG。</span></p>
+<p><label><input id="withPrint" type="checkbox" checked> 歸檔時一併列印</label>
+<span class="muted">按單位按鈕會歸檔並跳出列印視窗。可印 PDF、JPG、PNG。</span></p>
 <iframe id="printFrame" title="列印用" style="position:fixed;width:0;height:0;border:0"></iframe>
 
 <h2>2. 點選單位（按下即存檔）</h2>
@@ -124,7 +124,6 @@ function finalName(item) {
 function updateButtons() {
   const ready = !busy && queue.some(i => i.checked);
   document.querySelectorAll('#units button').forEach(b => b.disabled = !ready);
-  $('print').disabled = busy || !queue.some(i => i.checked);
 }
 
 function refresh() {
@@ -210,10 +209,15 @@ async function save(unit) {
   busy = true;
   refresh();
   const batch = queue.filter(i => i.checked);
+  const saved = [], wantPrint = $('withPrint').checked;
   try {
     // 先趁按鈕剛按下時取得編輯權限
     for (const item of batch) {
       if (item.handle) await item.handle.requestPermission({ mode: 'readwrite' }).catch(() => {});
+    }
+    if (wantPrint) {
+      try { await loadPdfLib(); }
+      catch (e) { throw new Error(`${e.message}，檔案尚未移動。要先歸檔請取消「一併列印」`); }
     }
     const dir = await root.getDirectoryHandle(unit);
     for (const item of batch) {
@@ -233,6 +237,8 @@ async function save(unit) {
         // 確認寫入完整才刪原檔
         if ((await target.getFile()).size !== file.size) throw new Error('存檔大小不符，原檔保留');
         queue = queue.filter(i => i !== item);
+        // 從存好的新檔列印，原檔移走也不影響
+        saved.push({ file: await target.getFile(), name });
         if (!item.handle) {
           log(`已複製（原檔保留）：${unit}／${name}`, true);
           continue;
@@ -248,8 +254,9 @@ async function save(unit) {
       }
     }
   } catch (e) {
-    log(`無法開啟「${unit}」：${e.message}`, true);
+    log(`「${unit}」沒有完成：${e.message}`, true);
   }
+  if (wantPrint && saved.length) await printFiles(saved);
   busy = false;
   refresh();
 }
@@ -428,41 +435,33 @@ async function addToPrint(doc, file, name) {
   }
 }
 
-$('print').onclick = async () => {
-  if (busy) return;
-  busy = true;
-  refresh();
+async function printFiles(files) {
   try {
-    await loadPdfLib();
     const doc = await PDFLib.PDFDocument.create();
     let count = 0;
-    for (const item of queue.filter(i => i.checked)) {
+    for (const { file, name } of files) {
       try {
-        const file = item.handle ? await item.handle.getFile() : item.file;
-        await addToPrint(doc, file, item.name);
+        await addToPrint(doc, file, name);
         count++;
       } catch (e) {
-        log(`沒有印：${item.name}（${e.message}）`, true);
+        log(`沒有印：${name}（${e.message}）`, true);
       }
     }
-    if (count) {
-      if (printUrl) URL.revokeObjectURL(printUrl);
-      printUrl = URL.createObjectURL(new Blob([await doc.save()], { type: 'application/pdf' }));
-      const frame = $('printFrame');
-      frame.onload = () => {
-        try { frame.contentWindow.focus(); frame.contentWindow.print(); }
-        catch (e) { showPrintLink(); }
-      };
-      frame.src = printUrl;
-      log(`已送出列印畫面：${count} 個檔案、${doc.getPageCount()} 頁`);
-      showPrintLink();
-    }
+    if (!count) return;
+    if (printUrl) URL.revokeObjectURL(printUrl);
+    printUrl = URL.createObjectURL(new Blob([await doc.save()], { type: 'application/pdf' }));
+    const frame = $('printFrame');
+    frame.onload = () => {
+      try { frame.contentWindow.focus(); frame.contentWindow.print(); }
+      catch (e) { showPrintLink(); }
+    };
+    frame.src = printUrl;
+    log(`已送出列印畫面：${count} 個檔案、${doc.getPageCount()} 頁`);
+    showPrintLink();
   } catch (e) {
     log(`列印失敗：${e.message}`, true);
   }
-  busy = false;
-  refresh();
-};
+}
 
 // 列印視窗沒跳出來時的備用連結
 function showPrintLink() {
