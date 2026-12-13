@@ -1983,13 +1983,28 @@
   }
   const start = (S) => (S.header ? 1 : 0);
 
+  function tidyPaste(rows, col) {
+    const w = rows.length ? rows[0].length : 0, f = rows.findIndex((r) => looksId(r[col]));
+    if (f < 0) return rows;
+    const head = rows.slice(0, f), prev = f > 0 && rows[f - 1].filter(Boolean).length >= Math.ceil(w / 2) ? rows[f - 1] : null;
+    /* 空白行、以及中間重複出現的標題文字（整列只有一格而且不是案號）都丟掉 */
+    let body = rows.slice(f).filter((r) => { const v = r.filter(Boolean); return v.length && (w < 3 || v.length > 1 || looksId(v[0])); });
+    let lead = 0; while (lead < col && body.every((r) => !r[lead]) && !(prev && prev[lead])) lead++;
+    body = body.map((r) => r.slice(lead));
+    if (prev) return [prev.slice(lead)].concat(body);
+    /* 欄位名稱被拆成一行一個時，重新組成標題列 */
+    const names = head.map((r) => r.filter(Boolean)).filter((v) => v.length === 1).map((v) => v[0]);
+    const at = names.map((n) => /案件編號|案號/.test(n)).lastIndexOf(true), from = at - (col - lead), n = body[0].length;
+    return at >= 0 && from >= 0 && names.length - from === n ? [names.slice(from)].concat(body) : body;
+  }
+
   function setRows(k, rows, fresh) {
     const S = side[k]; S.rows = rows;
     if (fresh) { S.userCol = false; S.userHdr = false; }
     let w = rows.length ? rows[0].length : 0, a = autoCol(rows);
-    if (!S.live && a.found && fresh) {   /* 網頁複製常帶有標題文字：丟掉第一筆案號之前的雜訊，只保留真正的標題列 */
-      const f = rows.findIndex((r) => looksId(r[a.col]));
-      if (f > 0) { const hd = rows[f - 1], keep = hd.filter(Boolean).length >= Math.ceil(w / 2) ? [hd] : []; rows = keep.concat(rows.slice(f)); S.rows = rows; }
+    if (!S.live && a.found) {   /* 每次都整理：網頁複製常帶有頁面標題、一行一個的欄位名稱和空白行 */
+      rows = tidyPaste(rows, a.col); S.rows = rows;
+      w = rows.length ? rows[0].length : 0; a = autoCol(rows);
     }
     S.noId = !a.found;
     if (!S.userCol || (S.col !== "all" && S.col >= w)) { S.col = a.col; S.auto = true; }
