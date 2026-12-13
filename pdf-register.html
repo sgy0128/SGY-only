@@ -2085,10 +2085,10 @@
       if (shown >= LIMIT) { cut = true; break; } shown++;
       let mk = "";
       const xA = k === "a" && S.types && S.types[i] === "xfer", xB = k === "b" && r.dup && side.a.types && r.other.some((o) => side.a.types[o] === "xfer");
-      if (r.dup) mk = (xA || xB ? '<span class="tag xf">移轉</span>' : "") + '<span class="tag">重複</span><span class="mute">' + (xB ? "對方是移轉案件，" : "") + '對方第 ' + r.other.slice(0, 6).map((x) => x + 1).join("、") + (r.other.length > 6 ? " …" : "") + " 列</span>";
+      if (r.dup) mk = (xA || xB ? '<span class="tag xf">移轉</span>' : "") + '<span class="tag">重複</span><span class="mute">' + (xB ? "對方是移轉案件，" : "") + '對方第 ' + r.other.slice(0, 6).map((x) => x - start(side[k === "a" ? "b" : "a"]) + 1).join("、") + (r.other.length > 6 ? " …" : "") + " 列</span>";
       else if (!r.keys.length && !all) mk = '<span class="mute">（這列沒有案號）</span>';
       if (r.self) mk += ' <span class="mute">（本表內也重複）</span>';
-      h += '<tr class="' + (r.dup ? "dup" : "") + '"><td class="ln">' + (i + 1) + "</td><td>" + mk + "</td>";
+      h += '<tr class="' + (r.dup ? "dup" : "") + '"><td class="ln">' + (i - st + 1) + "</td><td>" + mk + "</td>";
       for (let c = 0; c < w; c++) {
         const isKey = all ? r.hit.indexOf(norm(S.rows[i][c])) >= 0 && S.rows[i][c] !== "" : c === S.col;
         h += '<td class="' + (isKey ? "key" : "") + '">' + esc(S.rows[i][c]) + "</td>";
