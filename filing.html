@@ -311,22 +311,31 @@ async function scan() {
   }
 }
 
+async function startWatch(dir) {
+  before = new Set((await listFiles(dir)).keys());
+  watched = dir;
+  queue = queue.filter(i => !i.watched);
+  $('watchName').textContent = `監看中：${dir.name}`;
+  refresh();
+  await scan();
+}
+
 $('watch').onclick = async () => {
   if (busy) return;
   if (!window.showDirectoryPicker) return log('這個瀏覽器不支援，請改用 Edge 或 Chrome', true);
   try {
     const dir = await showDirectoryPicker({ id: 'watch', mode: 'readwrite', startIn: 'downloads' });
-    before = new Set((await listFiles(dir)).keys());
-    watched = dir;
-    queue = queue.filter(i => !i.watched);
-    $('watchName').textContent = `監看中：${dir.name}`;
-    refresh();
-    await scan();
+    await startWatch(dir);
+    store('readwrite', s => s.put(dir, 'watch')).catch(() => {});
   } catch (e) {
     if (e.name !== 'AbortError') log(`無法監看資料夾：${e.message}`, true);
   }
 };
-$('old').onchange = scan;
+try { $('old').checked = localStorage.getItem('filing-old') === '1'; } catch (e) {}
+$('old').onchange = () => {
+  try { localStorage.setItem('filing-old', $('old').checked ? '1' : '0'); } catch (e) {}
+  scan();
+};
 setInterval(scan, 2000);
 
 $('clear').onclick = () => { if (!busy) { queue = []; refresh(); } };
@@ -349,23 +358,46 @@ addEventListener('drop', async e => {
   add(items);
 });
 
-// 有記住的資料夾時，多一顆「沿用上次」按鈕
-store('readonly', s => s.get('root')).then(handle => {
-  if (!handle) return;
-  const b = document.createElement('button');
-  b.textContent = `沿用上次：${handle.name}`;
-  b.onclick = async () => {
+// 沿用上次的資料夾：仍有權限就直接開啟，否則按一次按鈕授權
+async function restore() {
+  const saved = [];
+  for (const [key, open] of [['root', useRoot], ['watch', startWatch]]) {
+    const handle = await store('readonly', s => s.get(key)).catch(() => null);
+    if (handle) saved.push({ handle, open });
+  }
+  const pending = [];
+  for (const item of saved) {
     try {
-      if (await handle.requestPermission({ mode: 'readwrite' }) === 'granted') {
-        await useRoot(handle);
-        b.remove();
-      }
+      if (await item.handle.queryPermission({ mode: 'readwrite' }) === 'granted') await item.open(item.handle);
+      else pending.push(item);
     } catch (e) {
-      log(`無法開啟上次的資料夾：${e.message}`, true);
+      log(`無法開啟上次的資料夾「${item.handle.name}」：${e.message}`, true);
     }
+  }
+  if (!pending.length) return;
+  const b = document.createElement('button');
+  b.id = 'resume';
+  const label = () => b.textContent = `沿用上次的資料夾（${pending.map(i => i.handle.name).join('、')}）`;
+  label();
+  b.onclick = async () => {
+    while (pending.length) {
+      const item = pending[0];
+      try {
+        if (await item.handle.requestPermission({ mode: 'readwrite' }) !== 'granted') break;
+        await item.open(item.handle);
+      } catch (e) {
+        if (e.name !== 'SecurityError') log(`無法開啟「${item.handle.name}」：${e.message}`, true);
+        break;
+      }
+      pending.shift();
+    }
+    if (pending.length) label(); else b.parentElement.remove();
   };
-  $('pick').before(b, ' ');
-}).catch(() => {});
+  const row = document.createElement('p');
+  row.append(b);
+  $('pick').before(row);
+}
+restore();
 
 // 列印：勾選的檔案併成一份 PDF 連續列印
 let pdfLib = null, printUrl = null;
