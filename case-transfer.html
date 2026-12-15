@@ -394,7 +394,7 @@ function makeRow(r){
     if(c.auto){tr.append(h('td',{class:'auto jump','data-k':c.k}));return}
     const i=h('input',{type:c.type||'text','data-k':c.k,class:c.mono?'mono':''});
     if(c.list)i.setAttribute('list',c.list);
-    if(c.k==='caseNo'){i.classList.add('docc');i.readOnly=true;i.title='點一下複製案號，連點兩下修改'}
+    if(c.k==='caseNo'||c.k==='victim'){i.classList.add('docc');i.readOnly=true;i.title='點一下複製'+c.t+'，連點兩下修改'}
     tr.append(h('td',{},i));
   });
   tr.append(h('td',{class:'act'},h('button',{class:'del',title:'刪除這一列',text:'✕'})));
@@ -456,11 +456,13 @@ async function copyText(t){
   try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}catch(e){return false}
 }
 async function copyCase(i){
-  const t=i.value.trim();if(!t)return;
+  const t=i.value.trim();
+  if(!t){i.readOnly=false;i.focus();return}   // 空白格：點一下直接輸入
+  const label=i.dataset.k==='victim'?'被害人':'案號';
   const ok=await copyText(t);
   tbody.querySelectorAll('tr.copied').forEach(x=>x.classList.remove('copied'));
   i.closest('tr').classList.add('copied');
-  toast(ok?'已複製案號 '+t:'複製失敗，請手動選取',1200);
+  toast(ok?`已複製${label} ${t}`:'複製失敗，請手動選取',1200);
 }
 tbody.addEventListener('dblclick',e=>{
   const i=e.target.closest('input.docc');if(!i||!i.readOnly)return;
