@@ -11,14 +11,14 @@
     color-scheme: light;
     --bg: #fbfcfe; --panel: #ffffff; --fg: #19263a; --muted: #5d6b82; --line: #e3e9f2;
     --accent: #0369a1; --accent-fg: #ffffff; --accent-soft: #e0f0fa;
-    --danger: #c62828; --danger-soft: #fdecec;
+    --danger: #c62828; --danger-soft: #fdecec; --mark: #e00000;
     --warn-bg: #fff1c2; --warn-fg: #7a5a00; --ok-bg: #dcf5e8; --ok-fg: #138a5a;
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
     --bg: #0f1724; --panel: #172133; --fg: #e7edf7; --muted: #94a3bb; --line: #2a3750;
     --accent: #7dd3fc; --accent-fg: #0b1220; --accent-soft: #14304a;
-    --danger: #ff8a80; --danger-soft: #3a1f24;
+    --danger: #ff8a80; --danger-soft: #3a1f24; --mark: #ff6b6b;
     --warn-bg: #4a3a10; --warn-fg: #f6d77a; --ok-bg: #123a2a; --ok-fg: #5fd3a0;
   }
   * { box-sizing: border-box; }
@@ -56,14 +56,20 @@
   .tools input[type=search] { width: 220px; padding: 6px 10px; }
   .wrap { overflow: auto; max-height: 62vh; border: 1px solid var(--line); border-radius: 8px; }
   table { border-collapse: collapse; width: 100%; font-size: .88rem; }
-  th, td { padding: 3px 5px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+  th, td { padding: 3px 5px; border-bottom: 1px solid var(--line); text-align: center; white-space: nowrap; }
   th { position: sticky; top: 0; background: var(--panel); border-bottom: 2px solid var(--line); z-index: 2; font-weight: 600; padding: 6px 8px; }
   td.auto { color: var(--muted); padding: 3px 8px; }
-  td input[type=text], td input[type=date] { width: 100%; min-width: 4.5em; }
+  td input[type=text], td input[type=date] { width: 100%; min-width: 4.5em; text-align: center; background: transparent; border-color: transparent; }
+  td input[type=text]:hover, td input[type=date]:hover { border-color: var(--line); }
+  td input[type=text]:focus, td input[type=date]:focus { background: var(--bg); border-color: var(--accent); }
+  tr.mark td, tr.mark td input, tr.mark td.auto { color: var(--mark); }
+  td.act { white-space: nowrap; }
+  td.act button.mk { color: var(--muted); padding: 2px 6px; }
+  td.act button.mk:hover, tr.mark td.act button.mk { color: var(--mark); }
   td input.mono { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
   tr:hover td { background: var(--accent-soft); }
   tr.soon td.auto.jump { background: var(--warn-bg); color: var(--warn-fg); font-weight: 700; }
-  td.act { width: 1%; text-align: center; }
+  td.act { width: 1%; }
   td.act button { border: 0; background: none; color: var(--danger); padding: 2px 8px; }
   .empty { padding: 40px; text-align: center; color: var(--muted); }
   .phr { display: grid; gap: 10px; max-width: 760px; }
@@ -361,12 +367,13 @@ function makeRow(r){
     if(c.list)i.setAttribute('list',c.list);
     tr.append(h('td',{},i));
   });
-  tr.append(h('td',{class:'act'},h('button',{class:'del',title:'刪除這一列',text:'✕'})));
+  tr.append(h('td',{class:'act'},h('button',{class:'mk',title:'標記／取消標記（整列紅字）',text:'⚑'}),h('button',{class:'del',title:'刪除這一列',text:'✕'})));
   return tr;
 }
 const todayIso=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 function updateRow(tr,r,idx){
   tr.querySelector('.num').textContent=idx+1;
+  tr.classList.toggle('mark',!!r.mark);
   const sc=tr.querySelector('.sel');if(sc)sc.checked=sel.has(r.id);
   tr.querySelectorAll('input[data-k]').forEach(i=>{
     const v=r[i.dataset.k]??'';
@@ -415,6 +422,8 @@ tbody.addEventListener('change',e=>{
   guard(Store.update(r.id,patch));
 });
 tbody.addEventListener('click',e=>{
+  const mk=e.target.closest('button.mk');
+  if(mk){const r=rows.find(x=>x.id===mk.closest('tr').dataset.id);if(r)guard(Store.update(r.id,{mark:!r.mark}));return}
   const b=e.target.closest('button.del');if(!b)return;
   const tr=b.closest('tr'),r=rows.find(x=>x.id===tr.dataset.id);if(!r)return;
   const name=r.victim||r.caseNo||'這一列';
@@ -512,14 +521,45 @@ function renderStats(){
 }
 
 /* ============ 匯入 / 匯出 Excel ============ */
+/* 從 xlsx 原始檔判斷哪些儲存格是紅字（SheetJS 不直接提供字型顏色） */
+function redChecker(wb){
+  const files=wb.files||{},txt=p=>{const f=files[p];return f&&f.content?new TextDecoder().decode(f.content):''};
+  const rels={};
+  for(const m of txt('xl/_rels/workbook.xml.rels').matchAll(/<Relationship\b[^>]*>/g)){
+    const id=(m[0].match(/\bId="([^"]+)"/)||[])[1],tg=(m[0].match(/\bTarget="([^"]+)"/)||[])[1];
+    if(id&&tg)rels[id]=tg.replace(/^\/?(xl\/)?/,'');
+  }
+  const sheetFile={};
+  for(const m of txt('xl/workbook.xml').matchAll(/<sheet\b[^>]*>/g)){
+    const nm=(m[0].match(/\bname="([^"]+)"/)||[])[1],id=(m[0].match(/\br:id="([^"]+)"/)||[])[1];
+    if(nm&&rels[id])sheetFile[nm.replace(/&amp;/g,'&')]='xl/'+rels[id];
+  }
+  const fonts=(wb.Styles&&wb.Styles.Fonts)||[],xfs=(wb.Styles&&wb.Styles.CellXf)||[];
+  const isRed=si=>{const xf=xfs[si],f=xf&&fonts[+xf.fontId],c=f&&f.color&&f.color.rgb;return !!c&&/^(FF)?FF0000$/i.test(c)};
+  const cache={};
+  return (sheet,ref)=>{
+    if(!cache[sheet]){
+      const map={},x=txt(sheetFile[sheet]||'');
+      for(const m of x.matchAll(/<c r="([A-Z]+\d+)"([^>]*)>/g)){const sm=m[2].match(/\bs="(\d+)"/);if(sm)map[m[1]]=+sm[1]}
+      cache[sheet]=map;
+    }
+    const si=cache[sheet][ref];return si!=null&&isRed(si);
+  };
+}
 let xlsxReady=null;
 const needXlsx=()=>window.XLSX?Promise.resolve():(xlsxReady=xlsxReady||loadScript(XLSX_URL));
 $('#bImp').onclick=()=>$('#file').click();
 $('#file').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
   try{await needXlsx()}catch(err){return toast(err.message)}
-  const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
-  const grid=n=>wb.Sheets[n]?XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''}).slice(1):[];
+  const wb=XLSX.read(await f.arrayBuffer(),{type:'array',bookFiles:true});
+  const redOf=redChecker(wb);
+  const grid=n=>{
+    if(!wb.Sheets[n])return[];
+    const rs=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''});
+    rs.forEach((r,i)=>{r._row=(r.__rowNum__!=null?r.__rowNum__:i)+1});
+    return rs.slice(1);
+  };
   const s=v=>String(v??'').trim();
   const plan={received:[],pending:[],moved:[],phrases:[]};
   const seenCase=allCaseNos(['pending','received']),seenMoved=allCaseNos(['moved']);
@@ -528,14 +568,14 @@ $('#file').onchange=async e=>{
     const msg=s(r[7]);if(!msg)return;
     const m=msg.match(CASE_RE);const caseNo=m?m[1]:s(r[1]);
     if(!caseNo||seenCase.has(caseNo))return;seenCase.add(caseNo);
-    plan[tab].push({caseNo,district:region(msg),officer:s(r[3]),note:s(r[4]),victim:s(r[5]),msg});
+    plan[tab].push({caseNo,district:region(msg),officer:s(r[3]),note:s(r[4]),victim:s(r[5]),msg,mark:redOf(name,'H'+r._row)});
   });
   caseRows('已收','received');caseRows('未轉','pending');
   grid('移轉').forEach(r=>{
     const msg=s(r[11]),i=movedInfo(msg);if(!i||seenMoved.has(i.caseNo))return;seenMoved.add(i.caseNo);
     const dt=r[8];
     plan.moved.push({caseNo:i.caseNo,district:i.district,victim:s(r[3]),docNo:s(r[4]),docDate:s(r[5]),logCase:s(r[6]),logNo:s(r[7]),
-      acceptDate:typeof dt==='number'?serialToIso(dt):s(dt),status:s(r[10]),msg});
+      acceptDate:typeof dt==='number'?serialToIso(dt):s(dt),status:s(r[10]),msg,mark:redOf('移轉','L'+r._row)});
   });
   grid('常用單詞').forEach(r=>{const t=s(r[0]);if(t&&isNaN(t)&&!seenPhr.has(t)){seenPhr.add(t);plan.phrases.push({text:t})}});
   const n=Object.values(plan).reduce((a,b)=>a+b.length,0);
@@ -553,7 +593,7 @@ $('#bExp').onclick=async()=>{
   const wb=XLSX.utils.book_new();
   [['pending','未轉'],['received','已收'],['moved','移轉']].forEach(([t,name])=>{
     const cols=COLS[t];
-    const aoa=[['編號',...cols.map(c=>c.t)],...byTab(t).map((r,i)=>[i+1,...cols.map(c=>c.k==='jumpDate'?addDays(r.acceptDate,15):(r[c.k]??''))])];
+    const aoa=[['編號',...cols.map(c=>c.t),'標記'],...byTab(t).map((r,i)=>[i+1,...cols.map(c=>c.k==='jumpDate'?addDays(r.acceptDate,15):(r[c.k]??'')),r.mark?'紅':''])];
     XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),name);
   });
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(byTab('phrases').map(r=>[r.text])),'常用單詞');
