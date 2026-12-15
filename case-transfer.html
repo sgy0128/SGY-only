@@ -69,6 +69,9 @@
   td.act button.mk:hover, tr.mark td.act button.mk { color: var(--mark); }
   td input.mono { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
   tr:hover td { background: var(--accent-soft); }
+  tr.copied td { background: var(--accent-soft); }
+  td input.docc[readonly] { cursor: copy; font-weight: 600; border-bottom: 1px dotted var(--muted); border-radius: 4px; }
+  td input.docc[readonly]:hover, td input.docc[readonly]:focus { background: var(--accent-soft); border-color: transparent; border-bottom-color: var(--accent); outline: none; }
   tr.soon td.auto.jump { background: var(--warn-bg); color: var(--warn-fg); font-weight: 700; }
   td.act { width: 1%; }
   td.act button { border: 0; background: none; color: var(--danger); padding: 2px 8px; }
@@ -173,7 +176,7 @@
 /* ============ 基本工具 ============ */
 const $=s=>document.querySelector(s);
 const h=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(k==='class')e.className=v;else if(k==='text')e.textContent=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}kids.flat().forEach(c=>c!=null&&e.append(c));return e};
-let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2800)}
+let toastT;function toast(m,ms){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),ms||2800)}
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 const lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
@@ -391,6 +394,7 @@ function makeRow(r){
     if(c.auto){tr.append(h('td',{class:'auto jump','data-k':c.k}));return}
     const i=h('input',{type:c.type||'text','data-k':c.k,class:c.mono?'mono':''});
     if(c.list)i.setAttribute('list',c.list);
+    if(c.k==='caseNo'){i.classList.add('docc');i.readOnly=true;i.title='點一下複製案號，連點兩下修改'}
     tr.append(h('td',{},i));
   });
   tr.append(h('td',{class:'act'},h('button',{class:'del',title:'刪除這一列',text:'✕'})));
@@ -447,7 +451,29 @@ tbody.addEventListener('change',e=>{
   }
   guard(Store.update(r.id,patch));
 });
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);return true}catch(e){}
+  try{const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.append(a);a.select();const ok=document.execCommand('copy');a.remove();return ok}catch(e){return false}
+}
+async function copyCase(i){
+  const t=i.value.trim();if(!t)return;
+  const ok=await copyText(t);
+  tbody.querySelectorAll('tr.copied').forEach(x=>x.classList.remove('copied'));
+  i.closest('tr').classList.add('copied');
+  toast(ok?'已複製案號 '+t:'複製失敗，請手動選取',1200);
+}
+tbody.addEventListener('dblclick',e=>{
+  const i=e.target.closest('input.docc');if(!i||!i.readOnly)return;
+  i.readOnly=false;i.focus();i.select();
+});
+tbody.addEventListener('focusout',e=>{const i=e.target;if(i.classList&&i.classList.contains('docc'))i.readOnly=true});
+tbody.addEventListener('keydown',e=>{
+  const i=e.target;
+  if(i.classList&&i.classList.contains('docc')&&i.readOnly&&(e.key==='Enter'||e.key===' ')){e.preventDefault();copyCase(i)}
+});
 tbody.addEventListener('click',e=>{
+  const dc=e.target.closest('input.docc');
+  if(dc&&dc.readOnly){copyCase(dc);return}
   const mk=e.target.closest('button.mk');
   if(mk){const r=rows.find(x=>x.id===mk.closest('tr').dataset.id);if(r)guard(Store.update(r.id,{mark:!r.mark}));return}
   const b=e.target.closest('button.del');if(!b)return;
