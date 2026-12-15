@@ -103,11 +103,9 @@ dialog textarea{width:100%;height:150px;padding:8px;border:1px solid var(--line)
 <div id="login" class="screen" hidden>
   <div class="panel">
     <h1>案件收轉登記</h1>
-    <p>請以 Firebase 帳號登入。</p>
-    <input id="em" type="email" placeholder="Email" autocomplete="username">
-    <input id="pw" type="password" placeholder="密碼" autocomplete="current-password">
+    <p>請用 Google 帳號登入。</p>
     <p class="err" id="loginErr"></p>
-    <button class="pri" id="loginBtn">登入</button>
+    <button class="pri" id="loginBtn">使用 Google 登入</button>
     <button id="cfgReset">更換 Firebase 設定</button>
   </div>
 </div>
@@ -235,7 +233,7 @@ const Fire={
     if(location.protocol==='file:')await this.auth.setPersistence(firebase.auth.Auth.Persistence.NONE).catch(()=>{});
     this.auth.onAuthStateChanged(onUser);
   },
-  login(e,p){return this.auth.signInWithEmailAndPassword(e,p)},
+  login(){return this.auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())},
   logout(){return this.auth.signOut()},
   listen(cb){return this.col.onSnapshot(s=>cb(s.docs.map(d=>({...d.data(),id:d.id}))),e=>toast('讀取失敗：'+e.message))},
   set(id,d){return this.col.doc(id).set(d)},
@@ -294,10 +292,9 @@ $('#cfgDemo').onclick=()=>{location.hash='#demo';location.reload()};
 $('#cfgReset').onclick=()=>{lsDel('fbcfg');location.reload()};
 $('#loginBtn').onclick=async()=>{
   $('#loginErr').textContent='';
-  try{await Fire.login($('#em').value.trim(),$('#pw').value)}
-  catch(e){$('#loginErr').textContent='登入失敗：'+(e.code||e.message)}
+  try{await Fire.login()}
+  catch(e){$('#loginErr').textContent=e.code==='auth/popup-closed-by-user'?'':'登入失敗：'+(e.code||e.message)+(location.protocol==='file:'?'（Google 登入不能從本機檔案開啟，請放到 Firebase Hosting 的網址）':'')}
 };
-$('#pw').addEventListener('keydown',e=>{if(e.key==='Enter')$('#loginBtn').click()});
 $('#bOut').onclick=()=>Store.logout();
 
 /* ============ 分頁 ============ */
