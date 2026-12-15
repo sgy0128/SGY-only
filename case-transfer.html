@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>案件收轉登記</title>
+<script>(function(){var t=null,m=location.search.match(/[?&]theme=(dark|light)/);try{if(m){t=m[1];localStorage.setItem("pdf-tools-theme",t)}else t=localStorage.getItem("pdf-tools-theme")}catch(e){if(m)t=m[1]}document.documentElement.dataset.theme=t==="dark"?"dark":"light"})();</script>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#1d2430;--mute:#6b7585;--line:#dfe3ea;--pri:#1f5f8b;--pri-d:#174a6d;--warn:#b4531a;--warn-bg:#fdf0e6;--ok:#2d7a4b;--hl:#eef5fb}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1724;--card:#172133;--ink:#e7edf7;--mute:#94a3bb;--line:#2a3750;--pri:#6b9bff;--pri-d:#8fb2ff;--warn:#ff9a55;--warn-bg:#402a17;--ok:#3fc4b5;--hl:#1b2c52}
+:root[data-theme="dark"] th{background:#1d2a42}
+:root[data-theme="dark"] tr:hover td{background:#1a263c}
+:root[data-theme="dark"] .panel textarea,:root[data-theme="dark"] .panel input,:root[data-theme="dark"] dialog{background:var(--card)}
+:root[data-theme="dark"] .panel pre,:root[data-theme="dark"] .pv .dup{background:#1d2a42}
+:root[data-theme="dark"] button.pri{color:#0f1724}
+:root[data-theme="dark"] #toast{background:#e7edf7;color:#0f1724}
+.bar input[type=search],td input{color:var(--ink)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:5px 12px;border-radius:6px}
+button:hover{border-color:var(--pri);color:var(--pri)}
+button.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+button.pri:hover{background:var(--pri-d);color:#fff}
+button.danger:hover{border-color:#b3261e;color:#b3261e}
+button:disabled{opacity:.5;cursor:default}
+input,textarea,select{font:inherit;color:inherit}
+.screen{max-width:560px;margin:8vh auto;padding:0 16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px}
+.panel h1{font-size:20px;margin:0 0 6px}
+.panel p{color:var(--mute);margin:4px 0 12px}
+.panel textarea,.panel input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;margin-bottom:10px}
+.panel textarea{height:170px;font:12px/1.5 ui-monospace,Consolas,monospace}
+.panel pre{background:#f1f3f6;padding:10px;border-radius:6px;font-size:12px;overflow:auto;margin:6px 0 12px}
+.err{color:#b3261e;min-height:1.4em;margin:0 0 8px}
+header.top{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px 0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.bar h1{font-size:17px;margin:0 8px 0 0}
+.bar .sp{flex:1}
+.bar input[type=search]{padding:5px 10px;border:1px solid var(--line);border-radius:6px;width:200px}
+.tabs{display:flex;gap:2px;overflow-x:auto}
+.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:6px 16px;color:var(--mute)}
+.tabs button.on{border-bottom-color:var(--pri);color:var(--pri);font-weight:600}
+.tabs b{font-weight:600;background:var(--bg);border-radius:10px;padding:0 7px;margin-left:5px;font-size:12px;color:var(--mute)}
+.demo{background:var(--warn-bg);color:var(--warn);padding:4px 16px;font-size:13px}
+main{padding:14px 16px 60px}
+.wrap{background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:calc(100vh - 150px)}
+table{border-collapse:collapse;width:100%}
+th{position:sticky;top:0;background:#eceff4;text-align:left;font-weight:600;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:2}
+td{border-bottom:1px solid #edf0f4;padding:0;vertical-align:middle}
+td.auto{padding:4px 8px;color:var(--mute);white-space:nowrap}
+td input[type=text],td input[type=date]{width:100%;border:0;background:transparent;padding:6px 8px;outline:0;min-width:0}
+td input:focus{background:var(--hl);box-shadow:inset 0 0 0 2px var(--pri)}
+td input.mono{font-family:ui-monospace,Consolas,monospace;font-size:13px}
+tr:hover td{background:#fafbfd}
+tr.soon td.auto.jump{color:var(--warn);font-weight:600;background:var(--warn-bg)}
+td.act{padding:2px 6px;white-space:nowrap;text-align:center}
+td.act button{border:0;background:none;color:var(--mute);padding:2px 6px}
+td.act button:hover{color:#b3261e}
+.empty{padding:40px;text-align:center;color:var(--mute)}
+.phr{display:grid;gap:10px;max-width:760px}
+.phr .it{display:flex;gap:8px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
+.phr textarea{flex:1;border:1px solid transparent;border-radius:6px;padding:6px 8px;resize:vertical;min-height:38px;background:transparent}
+.phr textarea:focus{border-color:var(--pri);background:var(--hl);outline:0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.card h3{margin:0 0 10px;font-size:14px}
+.kpi{display:flex;gap:24px}.kpi div{font-size:12px;color:var(--mute)}.kpi b{display:block;font-size:26px;color:var(--ink);line-height:1.2}
+.row{display:grid;grid-template-columns:90px 1fr 34px;gap:8px;align-items:center;padding:2px 0;font-size:13px}
+.row i{display:block;height:10px;background:var(--pri);border-radius:3px;opacity:.8;min-width:2px}
+.row span:last-child{text-align:right;color:var(--mute)}
+dialog{border:1px solid var(--line);border-radius:10px;padding:20px;width:min(720px,94vw);max-height:90vh;overflow:auto}
+dialog::backdrop{background:rgba(20,30,45,.4)}
+dialog h2{margin:0 0 8px;font-size:17px}
+dialog textarea{width:100%;height:150px;padding:8px;border:1px solid var(--line);border-radius:6px;font-size:13px}
+.pv{max-height:230px;overflow:auto;margin:10px 0;border:1px solid var(--line);border-radius:6px;font-size:13px}
+.pv div{padding:4px 10px;border-bottom:1px solid #edf0f4;display:flex;gap:10px}
+.pv .dup{color:var(--mute);background:#f6f7f9}.pv .new{color:var(--ink)}
+.pv em{font-style:normal;font-size:12px;min-width:84px}.pv .new em{color:var(--ok)}
+.btns{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1d2430;color:#fff;padding:9px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:90vw}
+#toast.on{opacity:1}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<div id="cfg" class="screen" hidden>
+  <div class="panel">
+    <h1>連接 Firebase</h1>
+    <p>到 Firebase 主控台 → 專案設定 → 您的應用程式（網頁）→ 複製 <code>firebaseConfig</code>，整段貼在下面。設定只存在這台電腦的瀏覽器裡。</p>
+    <textarea id="cfgText" placeholder='const firebaseConfig = {
+  apiKey: "...",
+  authDomain: "...firebaseapp.com",
+  projectId: "...",
+  ...
+};'></textarea>
+    <p class="err" id="cfgErr"></p>
+    <button class="pri" id="cfgSave">儲存並繼續</button>
+    <button id="cfgDemo">先用示範模式看看</button>
+  </div>
+</div>
+
+<div id="login" class="screen" hidden>
+  <div class="panel">
+    <h1>案件收轉登記</h1>
+    <p>請以 Firebase 帳號登入。</p>
+    <input id="em" type="email" placeholder="Email" autocomplete="username">
+    <input id="pw" type="password" placeholder="密碼" autocomplete="current-password">
+    <p class="err" id="loginErr"></p>
+    <button class="pri" id="loginBtn">登入</button>
+    <button id="cfgReset">更換 Firebase 設定</button>
+  </div>
+</div>
+
+<div id="app" hidden>
+  <div class="demo" id="demoBar" hidden>示範模式：資料只存在目前頁面，重新整理就會消失。</div>
+  <header class="top">
+    <div class="bar">
+      <a href="index.html" id="home" style="color:var(--mute);text-decoration:none">← 工具箱</a>
+      <h1>案件收轉登記</h1>
+      <input id="q" type="search" placeholder="搜尋（案號、姓名…）">
+      <span class="sp"></span>
+      <button id="bPaste">貼上文字</button>
+      <button id="bAdd">＋新增一列</button>
+      <button id="bMove" class="pri" hidden>勾選轉入已收</button>
+      <button id="bImp">匯入 Excel</button>
+      <button id="bExp">匯出 Excel</button>
+      <button id="bOut">登出</button>
+      <input id="file" type="file" accept=".xlsx,.xls" hidden>
+    </div>
+    <nav class="tabs" id="tabs"></nav>
+  </header>
+  <main>
+    <div class="wrap" id="tblWrap"><table id="tbl"><thead></thead><tbody></tbody></table><div class="empty" id="empty" hidden>這個分頁還沒有資料</div></div>
+    <div class="phr" id="phr" hidden></div>
+    <div class="stats" id="stats" hidden></div>
+  </main>
+</div>
+
+<dialog id="dlg"></dialog>
+<div id="toast"></div>
+
+<script>
+/* ============ 基本工具 ============ */
+const $=s=>document.querySelector(s);
+const h=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(k==='class')e.className=v;else if(k==='text')e.textContent=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}kids.flat().forEach(c=>c!=null&&e.append(c));return e};
+let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2800)}
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
+const rid=()=>Math.random().toString(36).slice(2,12)+Date.now().toString(36).slice(-4);
+const loadScript=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('無法載入 '+src));document.head.append(s)});
+const FB_VER='10.12.2';
+const XLSX_URL='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+
+/* ============ 資料定義 ============ */
+const TABS=[
+ {id:'pending',label:'未轉'},
+ {id:'received',label:'已收'},
+ {id:'moved',label:'移轉'},
+ {id:'phrases',label:'常用單詞'},
+ {id:'stats',label:'統計'}
+];
+const CASE_COLS=[
+ {k:'caseNo',t:'案號',w:160,mono:1},
+ {k:'district',t:'轄區',w:84},
+ {k:'officer',t:'承辦人',w:96,list:'officers'},
+ {k:'note',t:'備註',w:150},
+ {k:'victim',t:'被害人',w:140},
+ {k:'msg',t:'移轉訊息',w:480}
+];
+const COLS={
+ pending:[...CASE_COLS,{k:'time',t:'移轉時間',w:130}],
+ received:CASE_COLS,
+ moved:[
+  {k:'caseNo',t:'案號',w:160,mono:1},{k:'district',t:'轉入轄區',w:84},{k:'victim',t:'被害人',w:120},
+  {k:'docNo',t:'文號',w:110},{k:'docDate',t:'發文日期',w:96},{k:'logCase',t:'紀錄表案號',w:170,mono:1},
+  {k:'logNo',t:'紀錄表表號',w:170,mono:1},{k:'acceptDate',t:'受理日期',w:130,type:'date'},
+  {k:'jumpDate',t:'跳號日期',auto:1},{k:'status',t:'備註',w:130,list:'statuses'},{k:'msg',t:'移轉訊息',w:440}
+ ]
+};
+
+/* ============ 解析 ============ */
+const CASE_RE=/案號[：:]\s*([A-Z0-9]{15})/;
+function region(msg){
+  const s=msg.replace(/^.*?政府警察局/,'').trim();
+  const m=s.match(/^(.{1,6}?)分局/);
+  return m?m[1]:s.slice(0,2);
+}
+function movedInfo(msg){
+  const m=msg.match(/已將案件[：:]\s*([A-Z0-9]{15})\s*轉移給(.{2})/);
+  return m?{caseNo:m[1],district:m[2]}:null;
+}
+function parseWorkList(text){
+  const lines=text.split(/\r?\n/),out=[];
+  lines.forEach((ln,i)=>{
+    const m=ln.match(CASE_RE);if(!m)return;
+    const msg=ln.slice(0,ln.indexOf(m[0])+m[0].length).trim();
+    const rest=ln.slice(ln.indexOf(m[0])+m[0].length)+' '+(lines[i+1]||'');
+    const tm=rest.match(/\d{3}\/\d{2}\/\d{2}\s+\d{2}:\d{2}/);
+    out.push({caseNo:m[1],district:region(msg),msg,time:tm?tm[0].replace(/\s+/,' '):''});
+  });
+  return out;
+}
+function parseMoved(text){
+  const out=[];
+  for(const m of text.matchAll(/已將案件[：:]\s*[A-Z0-9]{15}\s*轉移給[^\n\t]*/g)){
+    const msg=m[0].trim(),i=movedInfo(msg);
+    if(i)out.push({caseNo:i.caseNo,district:i.district,msg});
+  }
+  return out;
+}
+const iso=d=>d.toISOString().slice(0,10);
+function addDays(s,n){if(!/^\d{4}-\d{2}-\d{2}$/.test(s||''))return'';const d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return iso(d)}
+const serialToIso=n=>iso(new Date(Math.round((n-25569)*864e5)));
+
+/* ============ 資料層（Firebase / 示範用記憶體） ============ */
+const Mem={
+  demo:true,rows:new Map(),cb:null,
+  start(){},
+  listen(cb){this.cb=cb;this.push();return()=>{this.cb=null}},
+  push(){this.cb&&this.cb([...this.rows.values()])},
+  async set(id,d){this.rows.set(id,{...d,id});this.push()},
+  async update(id,p){const r=this.rows.get(id);if(r){Object.assign(r,p);this.push()}},
+  async del(id){this.rows.delete(id);this.push()},
+  async batch(ops){ops.forEach(o=>o.type==='del'?this.rows.delete(o.id):this.rows.set(o.id,{...o.data,id:o.id}));this.push()}
+};
+const Fire={
+  demo:false,
+  async start(cfg,onUser){
+    await loadScript(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-app-compat.js`);
+    await Promise.all([`auth`,`firestore`].map(n=>loadScript(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-${n}-compat.js`)));
+    firebase.initializeApp(cfg);
+    this.auth=firebase.auth();this.db=firebase.firestore();this.col=this.db.collection('rows');
+    if(location.protocol==='file:')await this.auth.setPersistence(firebase.auth.Auth.Persistence.NONE).catch(()=>{});
+    this.auth.onAuthStateChanged(onUser);
+  },
+  login(e,p){return this.auth.signInWithEmailAndPassword(e,p)},
+  logout(){return this.auth.signOut()},
+  listen(cb){return this.col.onSnapshot(s=>cb(s.docs.map(d=>({...d.data(),id:d.id}))),e=>toast('讀取失敗：'+e.message))},
+  set(id,d){return this.col.doc(id).set(d)},
+  update(id,p){return this.col.doc(id).update(p)},
+  del(id){return this.col.doc(id).delete()},
+  async batch(ops){
+    for(let i=0;i<ops.length;i+=400){
+      const b=this.db.batch();
+      ops.slice(i,i+400).forEach(o=>o.type==='del'?b.delete(this.col.doc(o.id)):b.set(this.col.doc(o.id),o.data));
+      await b.commit();
+    }
+  }
+};
+let Store=null,unsub=null;
+
+/* ============ 狀態 ============ */
+let rows=[],cur='pending',query='';
+const sel=new Set();
+const byTab=t=>rows.filter(r=>r.tab===t).sort((a,b)=>(a.seq||0)-(b.seq||0));
+const nextSeq=t=>rows.reduce((m,r)=>r.tab===t?Math.max(m,r.seq||0):m,0)+1;
+const guard=p=>p.catch(e=>toast('寫入失敗：'+(e.message||e)));
+
+/* ============ 啟動流程 ============ */
+function show(id){['cfg','login','app'].forEach(x=>$('#'+x).hidden=x!==id)}
+function parseCfg(text){
+  const cfg={};
+  for(const m of text.matchAll(/["']?(apiKey|authDomain|projectId|storageBucket|messagingSenderId|appId|measurementId)["']?\s*:\s*["']([^"']+)["']/g))cfg[m[1]]=m[2];
+  return cfg.apiKey&&cfg.projectId?cfg:null;
+}
+async function boot(){
+  if(location.hash==='#demo'){Store=Mem;return enter()}
+  const raw=lsGet('fbcfg');let cfg=null;
+  try{cfg=raw&&JSON.parse(raw)}catch(e){}
+  if(!cfg)return show('cfg');
+  show('login');$('#loginErr').textContent='連線中…';
+  try{
+    Store=Fire;
+    await Fire.start(cfg,u=>{
+      if(u){enter()}else{if(unsub){unsub();unsub=null}show('login');$('#loginErr').textContent=''}
+    });
+    $('#loginErr').textContent='';
+  }catch(e){$('#loginErr').textContent=e.message}
+}
+function enter(){
+  show('app');$('#demoBar').hidden=!Store.demo;$('#bOut').hidden=Store.demo;
+  if(unsub)unsub();
+  unsub=Store.listen(r=>{rows=r;render()});
+  renderTabs();
+}
+$('#cfgSave').onclick=()=>{
+  const c=parseCfg($('#cfgText').value);
+  if(!c){$('#cfgErr').textContent='看不到 apiKey / projectId，請確認整段 firebaseConfig 都有貼上。';return}
+  lsSet('fbcfg',JSON.stringify(c));location.hash='';location.reload();
+};
+$('#cfgDemo').onclick=()=>{location.hash='#demo';location.reload()};
+$('#cfgReset').onclick=()=>{lsDel('fbcfg');location.reload()};
+$('#loginBtn').onclick=async()=>{
+  $('#loginErr').textContent='';
+  try{await Fire.login($('#em').value.trim(),$('#pw').value)}
+  catch(e){$('#loginErr').textContent='登入失敗：'+(e.code||e.message)}
+};
+$('#pw').addEventListener('keydown',e=>{if(e.key==='Enter')$('#loginBtn').click()});
+$('#bOut').onclick=()=>Store.logout();
+
+/* ============ 分頁 ============ */
+function renderTabs(){
+  const nav=$('#tabs');nav.textContent='';
+  TABS.forEach(t=>{
+    const n=t.id==='stats'?null:rows.filter(r=>r.tab===t.id).length;
+    nav.append(h('button',{class:t.id===cur?'on':'',onclick:()=>{cur=t.id;sel.clear();renderTabs();render()}},t.label,n!=null?h('b',{text:n}):null));
+  });
+  const caseTab=cur==='pending'||cur==='received'||cur==='moved';
+  $('#bPaste').hidden=!(cur==='pending'||cur==='moved');
+  $('#bAdd').hidden=!(caseTab||cur==='phrases');
+  $('#bMove').hidden=cur!=='pending';
+  $('#q').hidden=cur==='stats';
+}
+$('#q').addEventListener('input',e=>{query=e.target.value.trim().toLowerCase();applyFilter()});
+
+/* ============ 表格（保留焦點的就地更新） ============ */
+const tbl=$('#tbl'),tbody=tbl.tBodies[0],rowMap=new Map();let tblTab=null;
+function buildHead(){
+  const thead=tbl.tHead;thead.textContent='';
+  const tr=h('tr');
+  if(cur==='pending')tr.append(h('th',{},h('input',{type:'checkbox',id:'selAll'})));
+  tr.append(h('th',{text:'編號'}));
+  COLS[cur].forEach(c=>tr.append(h('th',{text:c.t,style:c.w?`min-width:${c.w}px`:''})));
+  tr.append(h('th'));
+  thead.append(tr);
+  const sa=$('#selAll');
+  if(sa)sa.onchange=()=>{
+    [...tbody.rows].filter(r=>!r.hidden).forEach(r=>{sa.checked?sel.add(r.dataset.id):sel.delete(r.dataset.id);r.querySelector('.sel').checked=sa.checked});
+  };
+  tbody.textContent='';rowMap.clear();tblTab=cur;
+}
+function makeRow(r){
+  const tr=h('tr');tr.dataset.id=r.id;
+  if(cur==='pending')tr.append(h('td',{class:'act'},h('input',{type:'checkbox',class:'sel'})));
+  tr.append(h('td',{class:'auto num'}));
+  COLS[cur].forEach(c=>{
+    if(c.auto){tr.append(h('td',{class:'auto jump','data-k':c.k}));return}
+    const i=h('input',{type:c.type||'text','data-k':c.k,class:c.mono?'mono':''});
+    if(c.list)i.setAttribute('list',c.list);
+    tr.append(h('td',{},i));
+  });
+  tr.append(h('td',{class:'act'},h('button',{class:'del',title:'刪除這一列',text:'✕'})));
+  return tr;
+}
+const todayIso=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+function updateRow(tr,r,idx){
+  tr.querySelector('.num').textContent=idx+1;
+  const sc=tr.querySelector('.sel');if(sc)sc.checked=sel.has(r.id);
+  tr.querySelectorAll('input[data-k]').forEach(i=>{
+    const v=r[i.dataset.k]??'';
+    if(document.activeElement!==i&&i.value!==String(v))i.value=v;
+    if(i.dataset.k==='msg')i.title=v;
+  });
+  const j=tr.querySelector('.jump');
+  if(j){
+    const d=addDays(r.acceptDate,15);j.textContent=d;
+    tr.classList.toggle('soon',!!d&&!r.status&&d<=addDays(todayIso(),3));
+  }
+  tr._text=[r.caseNo,r.district,r.officer,r.note,r.victim,r.msg,r.docNo,r.logCase,r.logNo,r.status].join(' ').toLowerCase();
+}
+function applyFilter(){
+  let shown=0;
+  [...tbody.rows].forEach(tr=>{tr.hidden=!!query&&!(tr._text||'').includes(query);if(!tr.hidden)shown++});
+  $('#empty').hidden=shown>0;
+  $('#empty').textContent=query?'沒有符合的資料':'這個分頁還沒有資料';
+}
+function renderTable(){
+  if(tblTab!==cur)buildHead();
+  const list=byTab(cur),seen=new Set();let prev=null;
+  list.forEach((r,i)=>{
+    let tr=rowMap.get(r.id);if(!tr){tr=makeRow(r);rowMap.set(r.id,tr)}
+    updateRow(tr,r,i);seen.add(r.id);
+    const ref=prev?prev.nextSibling:tbody.firstChild;
+    if(ref!==tr)tbody.insertBefore(tr,ref);
+    prev=tr;
+  });
+  for(const[id,tr]of rowMap)if(!seen.has(id)){tr.remove();rowMap.delete(id);sel.delete(id)}
+  applyFilter();
+  const dl=(id,vals)=>{let d=document.getElementById(id);if(!d){d=h('datalist',{id});document.body.append(d)}d.textContent='';[...new Set(vals.filter(Boolean))].sort().forEach(v=>d.append(h('option',{value:v})))};
+  dl('officers',rows.filter(r=>r.tab==='received'||r.tab==='pending').map(r=>r.officer));
+  dl('statuses',rows.filter(r=>r.tab==='moved').map(r=>r.status));
+}
+tbody.addEventListener('change',e=>{
+  const i=e.target,tr=i.closest('tr');if(!tr)return;
+  if(i.classList.contains('sel')){i.checked?sel.add(tr.dataset.id):sel.delete(tr.dataset.id);return}
+  const k=i.dataset.k;if(!k)return;
+  const r=rows.find(x=>x.id===tr.dataset.id);if(!r)return;
+  const patch={[k]:i.value.trim()};
+  if(k==='msg'){
+    const info=cur==='moved'?movedInfo(patch.msg):(patch.msg.match(CASE_RE)?{caseNo:patch.msg.match(CASE_RE)[1],district:region(patch.msg)}:null);
+    if(info){if(!r.caseNo)patch.caseNo=info.caseNo;if(!r.district)patch.district=info.district}
+  }
+  guard(Store.update(r.id,patch));
+});
+tbody.addEventListener('click',e=>{
+  const b=e.target.closest('button.del');if(!b)return;
+  const tr=b.closest('tr'),r=rows.find(x=>x.id===tr.dataset.id);if(!r)return;
+  const name=r.victim||r.caseNo||'這一列';
+  if(confirm(`確定刪除「${name}」？`))guard(Store.del(r.id));
+});
+
+/* ============ 新增 / 轉入已收 ============ */
+$('#bAdd').onclick=()=>{
+  const id=rid();
+  guard(Store.set(id,{tab:cur,seq:nextSeq(cur),...(cur==='phrases'?{text:''}:{})}));
+  if(cur!=='phrases')setTimeout(()=>{const tr=rowMap.get(id);const i=tr&&tr.querySelector('input[data-k]');if(i){tr.scrollIntoView({block:'center'});i.focus()}},400);
+};
+$('#bMove').onclick=async()=>{
+  const items=byTab('pending').filter(r=>sel.has(r.id));
+  if(!items.length)return toast('請先勾選要轉入已收的案件');
+  const d=new Date(),tag=String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'收';
+  let seq=nextSeq('received');const ops=[];
+  items.forEach(r=>{
+    const {id,...rest}=r;delete rest.time;
+    const nid=r.caseNo?`received_${r.caseNo}`:rid();
+    ops.push({type:'del',id});
+    ops.push({type:'set',id:nid,data:{...rest,tab:'received',seq:seq++,note:r.note?`${r.note} ${tag}`:tag}});
+  });
+  await guard(Store.batch(ops));sel.clear();toast(`已將 ${items.length} 筆轉入已收（備註 ${tag}）`);
+};
+
+/* ============ 貼上文字 ============ */
+function allCaseNos(tabs){return new Set(rows.filter(r=>tabs.includes(r.tab)&&r.caseNo).map(r=>r.caseNo))}
+$('#bPaste').onclick=()=>{
+  const dlg=$('#dlg');dlg.textContent='';
+  const isMoved=cur==='moved';
+  const ta=h('textarea',{placeholder:isMoved?'貼上「已將案件：Z… 轉移給…分局偵查隊，如欲取消請點選「是」…」（可多行）':'貼上個人工作清單（整段複製即可，會自動抓出「案號：Z…」的列）'});
+  const pv=h('div',{class:'pv',hidden:''}),sum=h('p',{style:'color:var(--mute);margin:6px 0 0'});
+  const ok=h('button',{class:'pri',text:'加入',disabled:''});
+  let fresh=[];
+  const parse=()=>{
+    const items=isMoved?parseMoved(ta.value):parseWorkList(ta.value);
+    const exist=allCaseNos(isMoved?['moved']:['pending','received']);
+    const seen=new Set();fresh=[];pv.textContent='';
+    items.forEach(it=>{
+      const dup=exist.has(it.caseNo)||seen.has(it.caseNo);seen.add(it.caseNo);
+      if(!dup)fresh.push(it);
+      pv.append(h('div',{class:dup?'dup':'new'},h('em',{text:dup?'已存在，略過':'新增'}),h('span',{text:`${it.caseNo}　${it.district}${it.time?'　'+it.time:''}`})));
+    });
+    pv.hidden=!items.length;
+    sum.textContent=items.length?`共讀到 ${items.length} 筆：新增 ${fresh.length}、略過 ${items.length-fresh.length}（${isMoved?'移轉':'未轉／已收'}已有相同案號）`:(ta.value.trim()?'沒有讀到案號':'');
+    ok.disabled=!fresh.length;ok.textContent=fresh.length?`加入 ${fresh.length} 筆`:'加入';
+  };
+  ta.addEventListener('input',parse);
+  ok.onclick=async()=>{
+    const tab=cur;let seq=nextSeq(tab);
+    const ops=fresh.map(it=>({type:'set',id:`${tab}_${it.caseNo}`,data:{tab,seq:seq++,...it}}));
+    await guard(Store.batch(ops));dlg.close();toast(`已加入 ${ops.length} 筆`);
+  };
+  dlg.append(h('h2',{text:isMoved?'貼上移轉訊息 → 移轉':'貼上個人工作清單 → 未轉'}),
+    h('p',{style:'color:var(--mute);margin:0 0 8px',text:isMoved?'案號、轉入轄區會自動帶入；被害人、文號、紀錄表等再自己補。':'案號、轄區、移轉時間會自動帶入，已經在未轉或已收的案號會自動略過。'}),
+    ta,sum,pv,h('div',{class:'btns'},h('button',{text:'取消',onclick:()=>dlg.close()}),ok));
+  dlg.showModal();ta.focus();
+};
+
+/* ============ 常用單詞 ============ */
+function renderPhrases(){
+  const box=$('#phr');
+  if(box.contains(document.activeElement)&&document.activeElement.tagName==='TEXTAREA')return;
+  box.textContent='';
+  const list=byTab('phrases');
+  if(!list.length)box.append(h('div',{class:'empty',text:'還沒有常用單詞，按右上角「新增一列」'}));
+  list.forEach(r=>{
+    const ta=h('textarea',{rows:1});ta.value=r.text||'';
+    ta.addEventListener('change',()=>guard(Store.update(r.id,{text:ta.value.trim()})));
+    const auto=()=>{ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'};
+    ta.addEventListener('input',auto);setTimeout(auto);
+    box.append(h('div',{class:'it'},ta,
+      h('button',{text:'複製',onclick:async e=>{try{await navigator.clipboard.writeText(ta.value);const b=e.target;b.textContent='已複製';setTimeout(()=>b.textContent='複製',1200)}catch(_){ta.select();document.execCommand('copy')}}}),
+      h('button',{class:'danger',text:'✕',title:'刪除',onclick:()=>{if(confirm('刪除這句？'))guard(Store.del(r.id))}})));
+  });
+}
+
+/* ============ 統計 ============ */
+function renderStats(){
+  const box=$('#stats');box.textContent='';
+  const P=byTab('pending'),R=byTab('received'),M=byTab('moved');
+  const count=(arr,f)=>{const m=new Map();arr.forEach(x=>{const k=f(x)||'（空白）';m.set(k,(m.get(k)||0)+1)});return[...m].sort((a,b)=>b[1]-a[1])};
+  const bars=(title,data,limit)=>{
+    const d=limit?data.slice(0,limit):data,mx=Math.max(1,...d.map(x=>x[1]));
+    return h('div',{class:'card'},h('h3',{text:title}),...d.map(([k,v])=>h('div',{class:'row'},h('span',{text:k}),h('i',{style:`width:${v/mx*100}%`}),h('span',{text:v}))),d.length?null:h('span',{style:'color:var(--mute)',text:'沒有資料'}));
+  };
+  box.append(h('div',{class:'card'},h('h3',{text:'總覽'}),h('div',{class:'kpi'},
+    h('div',{},h('b',{text:P.length}),'未轉'),h('div',{},h('b',{text:R.length}),'已收'),h('div',{},h('b',{text:M.length}),'移轉'))));
+  box.append(bars('已收：各承辦人件數',count(R,x=>x.officer)));
+  box.append(bars('未轉：各承辦人件數',count(P,x=>x.officer)));
+  box.append(bars('已收：各收件日',count(R,x=>x.note).sort((a,b)=>a[0]<b[0]?-1:1),40));
+  box.append(bars('已收：移轉單位（轄區）前 15',count(R,x=>x.district),15));
+  box.append(bars('移轉：處理狀態',count(M,x=>x.status)));
+}
+
+/* ============ 匯入 / 匯出 Excel ============ */
+let xlsxReady=null;
+const needXlsx=()=>window.XLSX?Promise.resolve():(xlsxReady=xlsxReady||loadScript(XLSX_URL));
+$('#bImp').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{await needXlsx()}catch(err){return toast(err.message)}
+  const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+  const grid=n=>wb.Sheets[n]?XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''}).slice(1):[];
+  const s=v=>String(v??'').trim();
+  const plan={received:[],pending:[],moved:[],phrases:[]};
+  const seenCase=allCaseNos(['pending','received']),seenMoved=allCaseNos(['moved']);
+  const seenPhr=new Set(byTab('phrases').map(r=>r.text));
+  const caseRows=(name,tab)=>grid(name).forEach(r=>{
+    const msg=s(r[7]);if(!msg)return;
+    const m=msg.match(CASE_RE);const caseNo=m?m[1]:s(r[1]);
+    if(!caseNo||seenCase.has(caseNo))return;seenCase.add(caseNo);
+    plan[tab].push({caseNo,district:region(msg),officer:s(r[3]),note:s(r[4]),victim:s(r[5]),msg});
+  });
+  caseRows('已收','received');caseRows('未轉','pending');
+  grid('移轉').forEach(r=>{
+    const msg=s(r[11]),i=movedInfo(msg);if(!i||seenMoved.has(i.caseNo))return;seenMoved.add(i.caseNo);
+    const dt=r[8];
+    plan.moved.push({caseNo:i.caseNo,district:i.district,victim:s(r[3]),docNo:s(r[4]),docDate:s(r[5]),logCase:s(r[6]),logNo:s(r[7]),
+      acceptDate:typeof dt==='number'?serialToIso(dt):s(dt),status:s(r[10]),msg});
+  });
+  grid('常用單詞').forEach(r=>{const t=s(r[0]);if(t&&isNaN(t)&&!seenPhr.has(t)){seenPhr.add(t);plan.phrases.push({text:t})}});
+  const n=Object.values(plan).reduce((a,b)=>a+b.length,0);
+  if(!n)return toast('沒有可匯入的新資料（案號都已存在）');
+  if(!confirm(`將匯入：\n已收 ${plan.received.length} 筆\n未轉 ${plan.pending.length} 筆\n移轉 ${plan.moved.length} 筆\n常用單詞 ${plan.phrases.length} 筆\n\n（已存在的案號會略過，不會覆蓋你改過的資料）`))return;
+  const ops=[];
+  for(const tab of Object.keys(plan)){
+    let seq=nextSeq(tab);
+    plan[tab].forEach(d=>ops.push({type:'set',id:d.caseNo?`${tab}_${d.caseNo}`:rid(),data:{tab,seq:seq++,...d}}));
+  }
+  toast('匯入中…');await guard(Store.batch(ops));toast(`匯入完成，共 ${n} 筆`);
+};
+$('#bExp').onclick=async()=>{
+  try{await needXlsx()}catch(err){return toast(err.message)}
+  const wb=XLSX.utils.book_new();
+  [['pending','未轉'],['received','已收'],['moved','移轉']].forEach(([t,name])=>{
+    const cols=COLS[t];
+    const aoa=[['編號',...cols.map(c=>c.t)],...byTab(t).map((r,i)=>[i+1,...cols.map(c=>c.k==='jumpDate'?addDays(r.acceptDate,15):(r[c.k]??''))])];
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),name);
+  });
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(byTab('phrases').map(r=>[r.text])),'常用單詞');
+  XLSX.writeFile(wb,`案件收轉登記_${todayIso()}.xlsx`);
+};
+
+/* ============ 總渲染 ============ */
+function render(){
+  renderTabs();
+  const isT=cur in COLS;
+  $('#tblWrap').hidden=!isT;$('#phr').hidden=cur!=='phrases';$('#stats').hidden=cur!=='stats';
+  if(isT)renderTable();else if(cur==='phrases')renderPhrases();else renderStats();
+}
+try{document.getElementById('home').href='index.html?theme='+document.documentElement.dataset.theme}catch(e){}
+boot();
+</script>
+</body>
+</html>
