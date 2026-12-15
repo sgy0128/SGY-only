@@ -64,7 +64,8 @@
   td input[type=text]:focus, td input[type=date]:focus { background: var(--bg); border-color: var(--accent); }
   tr.mark td, tr.mark td input, tr.mark td.auto { color: var(--mark); }
   td.act { white-space: nowrap; }
-  td.act button.mk { color: var(--muted); padding: 2px 6px; }
+  td.act button.mk { border: 0; background: none; color: var(--muted); padding: 2px 4px; vertical-align: middle; }
+  td.act input.sel { vertical-align: middle; margin-right: 2px; }
   td.act button.mk:hover, tr.mark td.act button.mk { color: var(--mark); }
   td input.mono { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
   tr:hover td { background: var(--accent-soft); }
@@ -346,7 +347,7 @@ const tbl=$('#tbl'),tbody=tbl.tBodies[0],rowMap=new Map();let tblTab=null;
 function buildHead(){
   const thead=tbl.tHead;thead.textContent='';
   const tr=h('tr');
-  if(cur==='pending')tr.append(h('th',{},h('input',{type:'checkbox',id:'selAll'})));
+  tr.append(h('th',{},cur==='pending'?h('input',{type:'checkbox',id:'selAll'}):null));
   tr.append(h('th',{text:'編號'}));
   COLS[cur].forEach(c=>tr.append(h('th',{text:c.t,style:c.w?`min-width:${c.w}px`:''})));
   tr.append(h('th'));
@@ -359,7 +360,7 @@ function buildHead(){
 }
 function makeRow(r){
   const tr=h('tr');tr.dataset.id=r.id;
-  if(cur==='pending')tr.append(h('td',{class:'act'},h('input',{type:'checkbox',class:'sel'})));
+  tr.append(h('td',{class:'act'},cur==='pending'?h('input',{type:'checkbox',class:'sel'}):null,h('button',{class:'mk',title:'標記／取消標記（整列紅字）',text:'⚑'})));
   tr.append(h('td',{class:'auto num'}));
   COLS[cur].forEach(c=>{
     if(c.auto){tr.append(h('td',{class:'auto jump','data-k':c.k}));return}
@@ -367,7 +368,7 @@ function makeRow(r){
     if(c.list)i.setAttribute('list',c.list);
     tr.append(h('td',{},i));
   });
-  tr.append(h('td',{class:'act'},h('button',{class:'mk',title:'標記／取消標記（整列紅字）',text:'⚑'}),h('button',{class:'del',title:'刪除這一列',text:'✕'})));
+  tr.append(h('td',{class:'act'},h('button',{class:'del',title:'刪除這一列',text:'✕'})));
   return tr;
 }
 const todayIso=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
