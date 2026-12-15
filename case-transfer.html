@@ -150,6 +150,7 @@
           <input id="q" type="search" placeholder="搜尋（案號、姓名…）">
           <span class="sp"></span>
           <button id="bPaste">貼上文字</button>
+          <button id="bFix" title="把還沒手動改過的轄區，依最新規則重新計算">重算轄區</button>
           <button id="bAdd">＋新增一列</button>
           <button id="bMove" class="pri" hidden>勾選轉入已收</button>
           <button id="bImp">匯入 Excel</button>
@@ -210,14 +211,37 @@ const COLS={
 
 /* ============ 解析 ============ */
 const CASE_RE=/案號[：:]\s*([A-Z0-9]{15})/;
-function region(msg){
+/* 轄區簡稱規則 */
+const COUNTY={AB:'中',AC:'南',BF:'竹',BM:'嘉',BA:'基'};   // 案號第 8、9 碼 = 縣市代碼
+const NUM='一二三四五六七八九十';
+function oldRegion(msg){
   const s=msg.replace(/^.*?政府警察局/,'').trim();
   const m=s.match(/^(.{1,6}?)分局/);
   return m?m[1]:s.slice(0,2);
 }
+function region(msg){
+  const s=msg.replace(/^.*?警察局/,'').trim();
+  const sp=msg.match(/^(.*?)(?:政府)?警(?:察)?局(少年|婦幼)/)||msg.match(/^()(少年|婦幼)/);
+  if(sp)return sp[1]+sp[2]+'隊';
+  if(/智財/.test(s))return'智財大隊';
+  if(/^北市警局刑大/.test(s))return'北刑大';
+  if(/^鐵警局|^鐵路警察/.test(s))return'鐵路';
+  if(/^航警/.test(s))return'航警';
+  let m=s.match(new RegExp('^(.{1,4}?)第(['+NUM+'])分局'));
+  if(m)return m[1]+m[2];
+  m=s.match(new RegExp('^第(['+NUM+'])分局'));
+  if(m){
+    const c=msg.match(CASE_RE);
+    const k=c&&COUNTY[c[1].slice(7,9)];
+    return k?k+m[1]:'第'+m[1];
+  }
+  m=s.match(/^(.{1,6}?)分局/);
+  return m?m[1]:s.slice(0,2);
+}
+function movedRegion(t){const r=region(t);return r.charAt(0)==='第'?t.slice(0,2):r}
 function movedInfo(msg){
-  const m=msg.match(/已將案件[：:]\s*([A-Z0-9]{15})\s*轉移給(.{2})/);
-  return m?{caseNo:m[1],district:m[2]}:null;
+  const m=msg.match(/已將案件[：:]\s*([A-Z0-9]{15})\s*轉移給([^，,\s]+)/);
+  return m?{caseNo:m[1],district:movedRegion(m[2]),old:m[2].slice(0,2)}:null;
 }
 function parseWorkList(text){
   const lines=text.split(/\r?\n/),out=[];
@@ -337,6 +361,7 @@ function renderTabs(){
   const caseTab=cur==='pending'||cur==='received'||cur==='moved';
   $('#bPaste').hidden=!(cur==='pending'||cur==='moved');
   $('#bAdd').hidden=!(caseTab||cur==='phrases');
+  $('#bFix').hidden=!caseTab;
   $('#bMove').hidden=cur!=='pending';
   $('#q').hidden=cur==='stats';
 }
@@ -430,6 +455,21 @@ tbody.addEventListener('click',e=>{
   const name=r.victim||r.caseNo||'這一列';
   if(confirm(`確定刪除「${name}」？`))guard(Store.del(r.id));
 });
+
+/* ============ 重算轄區（不動手動改過的） ============ */
+$('#bFix').onclick=async()=>{
+  const ops=[];
+  byTab(cur).forEach(r=>{
+    if(!r.msg)return;
+    let o,n;
+    if(cur==='moved'){const i=movedInfo(r.msg);if(!i)return;o=i.old;n=i.district}
+    else{o=oldRegion(r.msg);n=region(r.msg)}
+    if(r.district===o&&n!==o)ops.push({type:'set',id:r.id,data:{...r,district:n,id:undefined}});
+  });
+  ops.forEach(o=>{delete o.data.id});
+  if(!ops.length)return toast('沒有需要更新的轄區（手動改過的不會動）');
+  await guard(Store.batch(ops));toast(`已更新 ${ops.length} 筆轄區`);
+};
 
 /* ============ 新增 / 轉入已收 ============ */
 $('#bAdd').onclick=()=>{
