@@ -216,6 +216,11 @@
   #aiBox > summary { cursor: pointer; color: var(--fg); font-size: inherit; margin-top: 0; }
   #aiBox[open] > summary { margin-bottom: 10px; }
   #aiBox > summary .mute { color: var(--muted); font-size: .85rem; font-weight: 400; }
+  #cloudList tr { cursor: default; }
+  #cloudList input[type=text] { width: 110px; padding: 3px 7px; }
+  #cloudList .tw { max-height: 260px; margin-top: 10px; }
+  #cloudSet > summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
+  #cloudCode { min-height: 220px; font: .8rem/1.45 ui-monospace, Consolas, monospace; white-space: pre; overflow: auto; }
 </style>
 </head>
 <body>
@@ -225,7 +230,7 @@
   <div>
     <h1>陳報單登記</h1>
     <p class="sub">辨識強化版：支援左下／右下條碼定位，並對低信心案號進行補讀。</p>
-    <p class="sub">把掃描的陳報單、呈報單 PDF 放進來，自動讀出案號與收文資料，你只需核對手寫的部分，最後複製貼到 Excel 的登記表。預設全程在瀏覽器內處理，檔案不會上傳；只有勾選下方「AI 輔助」後，頁面圖片才會送到 Google Gemini 讀取。</p>
+    <p class="sub">把掃描的陳報單、呈報單 PDF 放進來，自動讀出案號與收文資料，你只需核對手寫的部分，最後複製貼到 Excel 的登記表。預設全程在瀏覽器內處理，檔案不會上傳；只有勾選下方「AI 輔助」後，頁面圖片才會送到 Google Gemini 讀取；只有按下「上傳 PDF 原檔到雲端」，PDF 才會存進你自己的 Google 雲端硬碟。</p>
   </div>
 
   <section class="box">
@@ -322,6 +327,32 @@
     <div class="bar" id="progBar" hidden><i id="prog"></i></div>
     <p class="hint" id="progTxt"></p>
     <div id="msg" role="status"></div>
+  </section>
+
+  <section class="box" id="cloudSec">
+    <h2>雲端備份：上傳 PDF 原檔到 Google 雲端硬碟 <span id="cloudBadge" class="hint" style="margin:0"></span></h2>
+    <p class="hint" style="margin-top:0">依檔名上的日期（例如「1151211公文.pdf」＝2026 年 12 月）放進雲端裡對應的月份資料夾；同名檔案已經在雲端就不會重複上傳。上傳的是原始 PDF，不是辨識結果。</p>
+    <div class="row">
+      <button id="cloudUp" class="primary" type="button" disabled>上傳 PDF 原檔到雲端</button>
+      <span class="hint" style="margin:0">先在上方加入 PDF，這裡會列出檔案和月份，確認後再按。</span>
+    </div>
+    <div id="cloudList"></div>
+    <details id="cloudSet" style="margin-top:10px">
+      <summary>第一次使用：設定雲端（只需要做一次）</summary>
+      <ol class="hint" style="line-height:1.7">
+        <li>打開 <b>script.google.com</b>（用存放 PDF 的那個 Google 帳號登入）→ 左上「新專案」。</li>
+        <li>把預設的程式碼全部刪掉，貼上下面的程式碼（按「複製程式碼」），並把第 2 行的密碼改成你自己想的。</li>
+        <li>右上「部署」→「新增部署作業」→ 類型選「網頁應用程式」→ 執行身分選「我」→ 誰可以存取選「所有人」→ 部署。第一次會要求授權（顯示「未經驗證」時，點「進階」→「前往…」→ 允許）。</li>
+        <li>複製畫面上的「網頁應用程式網址」（結尾是 /exec），貼到下面；密碼填一樣的，按「測試連線」。</li>
+      </ol>
+      <div class="two">
+        <label class="f">Apps Script 網址（結尾 /exec）<input id="cloudUrl" type="text" spellcheck="false" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec"></label>
+        <label class="f">密碼（和程式碼第 2 行的一樣，只存在這台電腦的瀏覽器）<input id="cloudToken" type="password" spellcheck="false" autocomplete="off"></label>
+      </div>
+      <div class="row"><button id="cloudTest" type="button">測試連線</button><button id="cloudCopy" type="button">複製程式碼</button><span id="cloudInfo" class="hint" style="margin:0"></span></div>
+      <textarea id="cloudCode" readonly spellcheck="false"></textarea>
+      <p class="hint">月份資料夾名稱只要含「12月」「2026-12」「202612」「115年12月」這類寫法就找得到（也會找「2026 年」底下的「12月」）。找不到對應資料夾時不會亂建，會在狀態欄告訴你。之後如果改了程式碼，要再「部署」→「管理部署作業」→ 編輯 → 版本選「新版本」才會生效。</p>
+    </details>
   </section>
 
   <section class="work" id="work" hidden>
@@ -1560,6 +1591,125 @@
   }
   $("#stopOcr").addEventListener("click", () => { ocrStop = true; aiStop = true; });
 
+  /* ================= 雲端備份：把 PDF 原檔上傳到 Google 雲端硬碟（依檔名日期放進月份資料夾） ================= */
+  const KEY_CLOUD = "pdf-register-cloud";
+  const srcFiles = [];   /* { file, name, ym: "2026-12", state: wait|busy|ok|exists|err, msg } */
+  let cloudBusy = false;
+  const cloud = (() => { try { const o = JSON.parse(lsGet(KEY_CLOUD) || "{}"); return { url: String(o.url || ""), token: String(o.token || "") }; } catch (e) { return { url: "", token: "" }; } })();
+  const ymOf = (name) => { const d = fileDate(name); return d ? d.slice(0, 4) + "-" + d.slice(5, 7) : ""; };
+  const ymOk = (s) => /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
+  const cloudUrlOk = () => /^https:\/\/script\.google\.com\/.+\/exec/.test(cloud.url);
+  const CLOUD_NET = "連不上雲端：請確認網址是「網頁應用程式」的網址（結尾是 /exec），而且部署時「誰可以存取」選了「所有人」。";
+  const CLOUD_ST = { wait: "尚未上傳", busy: "上傳中…", ok: "✓ 已上傳", exists: "已存在，沒有重複上傳" };
+  const APPS_SCRIPT = String.raw`const FOLDER_ID = '1UxYFHXrEmAapyWf-VLLlMki-smY4NN4f';  // 你的雲端資料夾
+const TOKEN = '請改成你自己想的密碼';                        // 要和網頁裡填的密碼一樣
+
+function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
+function pad(n) { return ('0' + n).slice(-2); }
+
+function doGet(e) {
+  if (!e.parameter || e.parameter.token !== TOKEN) return out({ ok: false, error: '密碼不對' });
+  return out({ ok: true, name: DriveApp.getFolderById(FOLDER_ID).getName() });
+}
+
+function doPost(e) {
+  try {
+    const d = JSON.parse(e.postData.contents);
+    if (d.token !== TOKEN) return out({ ok: false, error: '密碼不對' });
+    const folder = findMonthFolder(d.year, d.month);
+    if (!folder) return out({ ok: false, error: '找不到 ' + d.year + ' 年 ' + d.month + ' 月的資料夾（資料夾名稱要含「' + d.month + '月」或「' + d.year + '-' + pad(d.month) + '」）' });
+    const name = String(d.name).replace(/[\\/]/g, '_');
+    if (folder.getFilesByName(name).hasNext()) return out({ ok: true, status: 'exists', folder: folder.getName() });
+    folder.createFile(Utilities.newBlob(Utilities.base64Decode(d.data), 'application/pdf', name));
+    return out({ ok: true, status: 'uploaded', folder: folder.getName() });
+  } catch (err) { return out({ ok: false, error: String(err) }); }
+}
+
+// 資料夾名稱符合「12月」「2026-12」「202612」「115年12月」「11512」這類寫法就算
+function matches(name, y, m) {
+  const s = String(name).replace(/\s/g, ''), roc = y - 1911, mm = pad(m);
+  return new RegExp('(^|[^0-9])0?' + m + '月').test(s) ||
+    s.indexOf('' + y + mm) >= 0 || s.indexOf('' + roc + mm) >= 0 ||
+    new RegExp('(^|[^0-9])(' + y + '|' + roc + ')[^0-9]{1,2}0?' + m + '([^0-9]|$)').test(s) ||
+    new RegExp('^0?' + m + '$').test(s);
+}
+
+// 先找資料夾底下一層，再找兩層（例如「2026 年／12月」）；有年份的優先
+function findMonthFolder(y, m) {
+  const hits = [], top = DriveApp.getFolderById(FOLDER_ID).getFolders();
+  while (top.hasNext()) {
+    const a = top.next();
+    if (matches(a.getName(), y, m)) hits.push({ f: a, path: a.getName() });
+    const sub = a.getFolders();
+    while (sub.hasNext()) {
+      const b = sub.next();
+      if (matches(b.getName(), y, m)) hits.push({ f: b, path: a.getName() + '/' + b.getName() });
+    }
+  }
+  if (!hits.length) return null;
+  const roc = y - 1911;
+  const withYear = hits.filter(function (h) { return h.path.indexOf('' + y) >= 0 || h.path.indexOf('' + roc) >= 0; });
+  return (withYear.length ? withYear : hits)[0].f;
+}`;
+  $("#cloudCode").value = APPS_SCRIPT;
+  $("#cloudUrl").value = cloud.url; $("#cloudToken").value = cloud.token;
+  function cloudSave() { cloud.url = $("#cloudUrl").value.trim(); cloud.token = $("#cloudToken").value.trim(); lsSet(KEY_CLOUD, JSON.stringify(cloud)); cloudRender(); }
+  function cloudRender() {
+    const box = $("#cloudList"), n = srcFiles.length; if (!box) return;
+    $("#cloudUp").disabled = cloudBusy || !n;
+    $("#cloudBadge").textContent = cloudUrlOk() && cloud.token ? "✓ 已設定" : "還沒設定（點下方「第一次使用」）";
+    if (!n) { box.innerHTML = ""; return; }
+    box.innerHTML = '<div class="tw"><table><thead><tr><th>檔案</th><th>月份（上傳到哪個月份資料夾）</th><th>狀態</th></tr></thead><tbody>' + srcFiles.map((x, i) => {
+      const done = x.state === "ok" || x.state === "exists", bad = !ymOk(x.ym);
+      const st = x.state === "err" ? "✗ " + esc(x.msg) : done ? esc(CLOUD_ST[x.state]) + (x.msg ? "（" + esc(x.msg) + "）" : "") : bad ? "檔名沒有日期，請填月份，例如 2026-12" : CLOUD_ST[x.state];
+      return '<tr><td>' + esc(x.name) + '</td><td><input type="text" data-i="' + i + '" value="' + esc(x.ym) + '" placeholder="2026-12"' + (done || x.state === "busy" ? " disabled" : "") + '></td><td class="' + ((bad && x.state === "wait") || x.state === "err" ? "miss" : "") + '">' + st + "</td></tr>";
+    }).join("") + "</tbody></table></div>";
+  }
+  $("#cloudList").addEventListener("input", (e) => {
+    const t = e.target; if (!t.matches || !t.matches("input[data-i]")) return;
+    const x = srcFiles[+t.dataset.i]; if (!x) return;
+    x.ym = t.value.trim(); if (x.state === "err") { x.state = "wait"; x.msg = ""; }
+  });
+  $("#cloudUrl").addEventListener("input", cloudSave); $("#cloudToken").addEventListener("input", cloudSave);
+  $("#cloudCopy").addEventListener("click", async () => {
+    const t = $("#cloudCode").value;
+    try { await navigator.clipboard.writeText(t); } catch (e) { $("#cloudCode").select(); try { document.execCommand("copy"); } catch (x) {} }
+    $("#cloudInfo").textContent = "已複製程式碼。";
+  });
+  $("#cloudTest").addEventListener("click", async () => {
+    cloudSave(); const info = $("#cloudInfo");
+    if (!cloudUrlOk()) { info.textContent = "請先貼上 Apps Script 的網址（https://script.google.com/…/exec）。"; return; }
+    info.textContent = "測試中…";
+    try {
+      const res = await fetch(cloud.url + (cloud.url.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(cloud.token)), j = await res.json();
+      info.textContent = j.ok ? "連線成功，雲端資料夾：「" + j.name + "」。" : "連線失敗：" + (j.error || "未知原因");
+    } catch (e) { info.textContent = CLOUD_NET; }
+  });
+  $("#cloudUp").addEventListener("click", async () => {
+    if (cloudBusy) return;
+    if (!cloudUrlOk() || !cloud.token) { $("#cloudSet").open = true; show("請先在「第一次使用」填好 Apps Script 網址和密碼。", "warn"); return; }
+    const todo = srcFiles.filter((x) => x.state !== "ok" && x.state !== "exists");
+    if (!todo.length) { show("沒有需要上傳的檔案（都已經上傳過了）。"); return; }
+    cloudBusy = true; hide();
+    let ok = 0, ex = 0, bad = 0;
+    for (const x of todo) {
+      if (!ymOk(x.ym)) { x.state = "err"; x.msg = "月份格式要像 2026-12"; bad++; cloudRender(); continue; }
+      x.state = "busy"; x.msg = ""; cloudRender();
+      try {
+        const b64 = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.onerror = () => rej(new Error("讀不到這個檔案")); r.readAsDataURL(x.file); });
+        let j;
+        try { j = await (await fetch(cloud.url, { method: "POST", body: JSON.stringify({ token: cloud.token, name: x.name, year: +x.ym.slice(0, 4), month: +x.ym.slice(5), data: b64 }) })).json(); }
+        catch (e) { throw new Error(CLOUD_NET); }
+        if (!j.ok) throw new Error(j.error || "上傳失敗");
+        x.state = j.status === "exists" ? "exists" : "ok"; x.msg = j.folder || ""; if (x.state === "ok") ok++; else ex++;
+      } catch (e) { x.state = "err"; x.msg = e && e.message ? e.message : String(e); bad++; }
+      cloudRender();
+    }
+    cloudBusy = false; cloudRender();
+    show("雲端上傳完成：新上傳 " + ok + " 個" + (ex ? "、已存在略過 " + ex + " 個" : "") + (bad ? "、失敗 " + bad + " 個（看下面的狀態欄）" : "") + "。", bad ? "warn" : "");
+  });
+  cloudRender();
+
   /* ---------- 加入檔案 ---------- */
   window.addEventListener("beforeunload", (e) => { if (pages.length) { e.preventDefault(); e.returnValue = ""; } });
   async function addPdfs(list) {
@@ -1571,10 +1721,11 @@
       try {
         const doc = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false }).promise;
         docs.push(doc); const fi = docs.length - 1;
+        srcFiles.push({ file: f, name: f.name, ym: ymOf(f.name), state: "wait", msg: "" });
         for (let n = 1; n <= doc.numPages; n++) pages.push(mkRec(fi, n, f.name));
       } catch (e) { show("「" + f.name + "」無法開啟，可能已加密或損毀。", "err"); }
     }
-    $("#fileInfo").textContent = "已加入 " + pages.length + " 頁"; aiUi();
+    $("#fileInfo").textContent = "已加入 " + pages.length + " 頁"; aiUi(); cloudRender();
     { const first = $("#work").hidden; $("#work").hidden = false; $("#tblBox").hidden = false; if (first) $("#work").scrollIntoView({ block: "start" }); }
     renderTable(); runAll();
   }
