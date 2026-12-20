@@ -121,10 +121,7 @@ details table{color:var(--ink);line-height:1.4}
 #fl-queue{list-style:none;padding:0;margin:8px 0 0}
 #fl-queue li{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding:5px 0;border-bottom:1px dashed var(--line);word-break:break-all}
 .fl-rename{width:min(46%,320px)}
-.fl-sel{padding:4px 6px}
 .fl-err{color:var(--danger)}
-#fl-sum{margin-top:10px}
-#fl-sum:not(.good):not(.diff){background:var(--head)}
 #fl-log{padding-left:20px;line-height:1.9;word-break:break-all;margin:8px 0 0}
 #pane-filing a{color:var(--accent)}
 /* 寬螢幕：歸檔固定在左邊、破獲率在右邊，同一頁不用切換；窄螢幕退回分頁 */
@@ -161,9 +158,8 @@ details table{color:var(--ink);line-height:1.4}
       <div class="fl-row"><button id="fl-watch">監看下載資料夾</button><span id="fl-watchName" class="meta">新增的檔案會自動出現在清單</span></div>
       <p><label class="meta"><input id="fl-old" type="checkbox"> 也列出原本就有的檔案</label></p>
       <div id="fl-drop">把檔案拖到這裡，或點一下選取</div>
-      <p class="meta">要改名就直接在框裡打字（副檔名不用打）。PDF 會自動讀出「案類」與「發破／破獲」，歸檔時計入今日輸入數；讀不出來的請在右邊手動選。</p>
+      <p class="meta">要改名就直接在框裡打字（副檔名不用打）。按單位按鈕歸檔時，才會讀 PDF 的「案類」與「發破／破獲」並計入今日輸入數；讀不出來的會在下方紀錄提醒，請手動輸入。</p>
       <ul id="fl-queue"></ul>
-      <div id="fl-sum" class="check" hidden></div>
       <p><button id="fl-clear" hidden>清空清單</button> <button id="fl-countonly" hidden>只計入輸入數（不歸檔）</button></p>
       <p><label><input id="fl-withCount" type="checkbox" checked> 歸檔時計入今日輸入數</label></p>
       <p><label><input id="fl-withPrint" type="checkbox" checked> 歸檔時一併列印</label>
@@ -625,9 +621,9 @@ function kindOfCat(cat){ return /詐欺/.test(cat)?"f":/竊盜/.test(cat)?"t":"g
 const $ = id => document.getElementById(id);
 const ENTRY = {g:["e1","e2"], f:["e3","e4"], t:["e5","e6"]};
 const ENTRY_LABEL = {e1:"全般發破",e2:"全般破獲",e3:"詐欺發破",e4:"詐欺破獲",e5:"竊盜發破",e6:"竊盜破獲"};
-const KIND_LABEL = {g:"全般",f:"詐欺",t:"竊盜",x:"不計"};
+
 const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
-let root = null, queue = [], busy = false, deferRefresh = false;
+let root = null, queue = [], busy = false;
 const active = () => getComputedStyle($("pane-filing")).display !== "none";
 
 function log(text, isError){
@@ -703,18 +699,17 @@ function ensureInfo(item){
         item.info = {state:"none", why:e.message};
       }
     }
-    softRefresh();
   })();
 }
 
 /* ----- 計入輸入數 ----- */
 const counted = () => (S.counted ||= []);
 function plan(items){
-  const seen = new Set(counted()), out = {rows:{}, n:0, dup:0, skip:0, wait:0, list:[]};
+  const seen = new Set(counted()), out = {rows:{}, n:0, dup:0, skip:0, wait:0, names:[], list:[]};
   for (const it of items){
     if (it.counted) continue;
     if (!it.info){ out.wait++; continue; }
-    if (!it.kind || it.kind === "x"){ out.skip++; continue; }
+    if (!it.kind || it.kind === "x"){ out.skip++; out.names.push(finalName(it)); continue; }
     const key = it.info.no || "";
     if (key && seen.has(key)){ out.dup++; continue; }
     if (key) seen.add(key);
@@ -743,85 +738,35 @@ function countItems(items){
 function reportCount(p, wasArchived){
   if (p.n) log(`已計入今日輸入數：${describe(p.rows)}（共 ${p.n} 件）`);
   if (p.dup) log(`${p.dup} 件今日已計入過，沒有重複計算`);
-  if (p.skip) log(`${p.skip} 件沒有計入輸入數（讀不出案類或選了「不計」）${wasArchived ? "，歸檔照常" : ""}`, true);
+  if (p.skip) log(`沒有計入輸入數（讀不出案類或發破／破獲，請手動輸入）：${p.names.join("、")}`, true);
 }
 
 /* ----- 清單 ----- */
-function updateSum(){
-  const batch = queue.filter(i => i.checked), box = $("fl-sum");
-  box.hidden = !batch.length;
-  if (!batch.length) return;
-  const p = plan(batch), parts = [];
-  parts.push(p.n ? `歸檔後將計入輸入數：${describe(p.rows)}（共 ${p.n} 件）` : "歸檔後不會計入輸入數");
-  if (p.dup) parts.push(`已計入過 ${p.dup}`);
-  if (p.skip) parts.push(`不計 ${p.skip}`);
-  if (p.wait) parts.push(`讀取中 ${p.wait}`);
-  box.textContent = parts.join("　｜　");
-  box.className = "check" + (p.skip ? " diff" : p.n ? " good" : "");
-}
 function updateButtons(){
   const ready = !busy && queue.some(i => i.checked);
   document.querySelectorAll("#fl-units button").forEach(b => b.disabled = !ready);
   $("fl-countonly").disabled = !ready;
-  updateSum();
-}
-function mkSelect(opts, value, onchange){
-  const s = document.createElement("select");
-  s.className = "fl-sel";
-  for (const [v, t] of opts){ const o = document.createElement("option"); o.value = v; o.textContent = t; s.append(o); }
-  s.value = value;
-  s.onchange = () => onchange(s.value);
-  return s;
 }
 function refresh(){
-  queue.forEach(i => { if (i.checked && !i.infoP) ensureInfo(i); });
   $("fl-queue").replaceChildren(...queue.map(item => {
     const li = document.createElement("li"), box = document.createElement("input"), text = document.createElement("input");
     const [base, ext] = split(item.name);
     box.type = "checkbox";
     box.checked = item.checked;
-    box.onchange = () => { item.checked = box.checked; if (item.checked && !item.infoP) ensureInfo(item); updateButtons(); };
+    box.onchange = () => { item.checked = box.checked; updateButtons(); };
     text.className = "fl-rename";
     text.value = item.rename ?? base;
     text.title = `原檔名：${item.name}`;
     text.onfocus = () => text.select();
-    text.onblur = () => { if (deferRefresh){ deferRefresh = false; refresh(); } };
-    text.oninput = () => {
-      item.rename = text.value; item.checked = box.checked = true;
-      if (!item.infoP) ensureInfo(item);
-      updateButtons();
-    };
+    text.oninput = () => { item.rename = text.value; item.checked = box.checked = true; updateButtons(); };
     box.disabled = text.disabled = busy;
-    li.append(box, " ", text, ` ${ext} `);
-    if (item.infoP){
-      const tag = document.createElement("span");
-      tag.className = "meta";
-      if (!item.info) tag.textContent = "讀取中…";
-      else if (item.info.state === "ok") tag.textContent = `案類：${item.info.cat}`;
-      else { tag.textContent = `未判讀（${item.info.why}）`; tag.className = "fl-err"; }
-      li.append(tag, " ");
-      if (item.info){
-        li.append(
-          mkSelect(Object.entries(KIND_LABEL), item.kind, v => { item.kind = v; item.touched = true; updateSum(); }),
-          mkSelect([["發破","發破"],["破獲","破獲"]], item.nature, v => { item.nature = v; item.touched = true; updateSum(); })
-        );
-        const note = document.createElement("span");
-        note.className = "meta";
-        if (item.counted) note.textContent = " ✓已計入";
-        else if (item.info.no && counted().includes(item.info.no)) note.textContent = " 今日已計入過";
-        if (note.textContent) li.append(note);
-      }
-    }
+    li.append(box, " ", text, ` ${ext}`);
     return li;
   }));
   $("fl-clear").hidden = $("fl-countonly").hidden = !queue.length;
   updateButtons();
 }
-// 正在打字改名時先不重畫，避免中斷輸入
-function softRefresh(){
-  if (document.activeElement?.className === "fl-rename"){ deferRefresh = true; return; }
-  refresh();
-}
+
 
 async function useRoot(handle){
   const names = [];
