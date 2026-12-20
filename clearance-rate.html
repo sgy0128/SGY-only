@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>破獲率試算</title>
+<title>歸檔與破獲率｜SGY工具箱</title>
 <script>(function(){var t=null,m=location.search.match(/[?&]theme=(dark|light)/);try{if(m){t=m[1];localStorage.setItem("pdf-tools-theme",t)}else t=localStorage.getItem("pdf-tools-theme")}catch(e){if(m)t=m[1]}document.documentElement.dataset.theme=t==="dark"?"dark":"light"})();</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230e7490'/%3E%3Cpath d='M20 10h18l12 12v28a4 4 0 0 1-4 4H20a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4z' fill='white'/%3E%3Crect x='22' y='40' width='6' height='8' rx='1.5' fill='%230e7490'/%3E%3Crect x='31' y='33' width='6' height='15' rx='1.5' fill='%230e7490'/%3E%3Crect x='40' y='26' width='6' height='22' rx='1.5' fill='%230e7490'/%3E%3C/svg%3E">
 <style>
@@ -107,6 +107,34 @@ details table{color:var(--ink);line-height:1.4}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:9px 18px;border-radius:8px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:9}
 .toast.show{opacity:.95;pointer-events:auto}
 @media(max-width:860px){.grid2{grid-template-columns:1fr}.topbar h1{font-size:17px;padding-left:90px}.edit-row{grid-template-columns:1fr 1fr}}
+/* 歸檔分頁 */
+#pane-filing p{margin:10px 0 0}
+#pane-filing .fl-row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+#pane-filing button:disabled{opacity:.45;cursor:default}
+#pane-filing input[type=checkbox]{width:16px;height:16px;padding:0;accent-color:var(--accent);vertical-align:middle}
+#fl-drop{margin-top:12px;border:2px dashed var(--line);border-radius:10px;padding:28px;text-align:center;background:var(--bg);color:var(--muted);cursor:pointer}
+#fl-drop:hover{border-color:var(--accent)}
+#fl-drop.over{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+#fl-units{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+#fl-units button{padding:9px 10px;font-weight:600}
+#fl-units button:hover:not(:disabled){background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+#fl-queue{list-style:none;padding:0;margin:8px 0 0}
+#fl-queue li{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;padding:5px 0;border-bottom:1px dashed var(--line);word-break:break-all}
+.fl-rename{width:min(46%,320px)}
+.fl-sel{padding:4px 6px}
+.fl-err{color:var(--danger)}
+#fl-sum{margin-top:10px}
+#fl-sum:not(.good):not(.diff){background:var(--head)}
+#fl-log{padding-left:20px;line-height:1.9;word-break:break-all;margin:8px 0 0}
+#pane-filing a{color:var(--accent)}
+/* 寬螢幕：歸檔固定在左邊、破獲率在右邊，同一頁不用切換；窄螢幕退回分頁 */
+@media(min-width:1500px){
+  .wrap{display:grid;grid-template-columns:560px minmax(0,1fr);column-gap:16px;align-items:start}
+  .wrap>*{grid-column:2;min-width:0}
+  .wrap>.pagehead{grid-column:1/-1}
+  .wrap>#pane-filing,.wrap>#pane-filing.hide{display:block!important;grid-column:1;grid-row:2/span 6;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding-right:2px}
+  .tab[data-tab="filing"]{display:none}
+}
 </style>
 </head>
 <body>
@@ -116,11 +144,42 @@ details table{color:var(--ink);line-height:1.4}
 </div>
 
 <div class="wrap">
-  <header class="pagehead" style="margin-bottom:14px"><h1>破獲率試算</h1><p>輸入累計發破數與今日數據，算出週、月、年還須輸入多少件才達標；可直接匯入系統報表（.xls）。</p></header>
+  <header class="pagehead" style="margin-bottom:14px"><h1>歸檔與破獲率</h1><p>左邊歸檔留檔，PDF 會自動讀出案類與發破／破獲並計入今日輸入數；右邊輸入累計發破數與今日數據，算出週、月、年還須輸入多少件才達標；可直接匯入系統報表（.xls）。</p></header>
   <div class="tabs">
+    <button class="tab" data-tab="filing">歸檔</button>
     <button class="tab active" data-tab="calc">預定破獲率（累計）</button>
     <button class="tab" data-tab="phr">常用字句</button>
   </div>
+
+  <section class="pane hide" id="pane-filing">
+    <div class="card">
+      <h3>留檔資料夾</h3>
+      <div class="fl-row"><button id="fl-pick">選擇「留檔」資料夾</button><span id="fl-rootName" class="meta">尚未選擇</span></div>
+    </div>
+    <div class="card">
+      <h3>1. 放入檔案</h3>
+      <div class="fl-row"><button id="fl-watch">監看下載資料夾</button><span id="fl-watchName" class="meta">新增的檔案會自動出現在清單</span></div>
+      <p><label class="meta"><input id="fl-old" type="checkbox"> 也列出原本就有的檔案</label></p>
+      <div id="fl-drop">把檔案拖到這裡，或點一下選取</div>
+      <p class="meta">要改名就直接在框裡打字（副檔名不用打）。PDF 會自動讀出「案類」與「發破／破獲」，歸檔時計入今日輸入數；讀不出來的請在右邊手動選。</p>
+      <ul id="fl-queue"></ul>
+      <div id="fl-sum" class="check" hidden></div>
+      <p><button id="fl-clear" hidden>清空清單</button> <button id="fl-countonly" hidden>只計入輸入數（不歸檔）</button></p>
+      <p><label><input id="fl-withCount" type="checkbox" checked> 歸檔時計入今日輸入數</label></p>
+      <p><label><input id="fl-withPrint" type="checkbox" checked> 歸檔時一併列印</label>
+      <span class="meta">按單位按鈕會歸檔並跳出列印視窗。可印 PDF、JPG、PNG。</span></p>
+      <iframe id="fl-printFrame" title="列印用" style="position:fixed;width:0;height:0;border:0"></iframe>
+    </div>
+    <div class="card">
+      <h3>2. 點選單位（按下即存檔）</h3>
+      <div id="fl-units"></div>
+    </div>
+    <div class="card">
+      <h3>紀錄</h3>
+      <p class="meta" style="margin-top:0">檔案會移到單位資料夾。</p>
+      <ul id="fl-log"></ul>
+    </div>
+  </section>
 
   <section class="pane" id="pane-calc">
     <div class="card" id="impCard">
@@ -284,13 +343,13 @@ document.addEventListener("input",e=>{
 });
 let UNDO=null;
 $("clearDay").onclick=()=>{
-  UNDO=JSON.stringify({today:S.today,entry:S.entry,check:S.check});
-  Object.keys(S.today).forEach(k=>S.today[k]=0); Object.keys(S.entry).forEach(k=>S.entry[k]=0); S.check.k16=0; S.check.first=S.check.last+1; save(); renderInputs(); renderResults();
+  UNDO=JSON.stringify({today:S.today,entry:S.entry,check:S.check,counted:S.counted||[]});
+  Object.keys(S.today).forEach(k=>S.today[k]=0); Object.keys(S.entry).forEach(k=>S.entry[k]=0); S.check.k16=0; S.check.first=S.check.last+1; S.counted=[]; save(); renderInputs(); renderResults();
   const t=$("toast"); t.innerHTML='已歸零（累計與目標保留）　<a href="#" id="undoDay" style="color:inherit;font-weight:700;text-decoration:underline">復原</a>'; t.classList.add("show");
   clearTimeout(window._ut); window._ut=setTimeout(()=>{t.classList.remove("show");UNDO=null},6000);
 };
 document.addEventListener("click",e=>{ if(e.target.id!=="undoDay") return; e.preventDefault(); if(!UNDO) return;
-  const d=JSON.parse(UNDO); Object.assign(S.today,d.today); Object.assign(S.entry,d.entry); Object.assign(S.check,d.check); UNDO=null; save(); renderInputs(); renderResults(); $("toast").classList.remove("show"); toast("已復原"); });
+  const d=JSON.parse(UNDO); Object.assign(S.today,d.today); Object.assign(S.entry,d.entry); Object.assign(S.check,d.check); S.counted=d.counted||[]; UNDO=null; save(); renderInputs(); renderResults(); $("toast").classList.remove("show"); toast("已復原"); });
 
 /* ---------- 計算 ---------- */
 function calc(p){
@@ -387,6 +446,11 @@ document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{
   document.querySelectorAll(".pane").forEach(p=>p.classList.toggle("hide",p.id!=="pane-"+b.dataset.tab));
 });
 function renderAll(){renderInputs();renderResults();renderPhr();}
+/* 窄螢幕用分頁；網址加 ?tab=filing／phr 可直接開該分頁 */
+(function(){
+  const t=(location.search.match(/[?&]tab=(\w+)/)||[])[1];
+  const b=[...document.querySelectorAll(".tab")].find(x=>x.dataset.tab===t); if(b) b.click();
+})();
 /* 最小 .xls (BIFF8) 讀取器：只讀第一個工作表，回傳 {rows:[[...]]} */
 function parseXls(buf){
   const u8 = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
@@ -540,6 +604,568 @@ renderAll();
     sync();
   });
   sync();
+})();
+</script>
+<script>
+/* ---------- 刑案紀錄表通報單：讀「案件別」「案類」「表號」 ---------- */
+function parseNoticeText(raw){
+  const t=String(raw||"").replace(/\s+/g," ");
+  const m=t.match(/案件別\s*[:：]\s*\d*\s*(發\s*破|破\s*獲)/)||t.match(/【\s*(發\s*破|破\s*獲)\s*】/);
+  const c=t.match(/案類\s*[:：]\s*(.+?)\s*(?:刑案|等級|犯罪實施階段|發生場所|$)/);
+  if(!m||!c) return null;
+  const cat=c[1].trim().slice(0,30);
+  if(!cat) return null;
+  const no=(t.match(/表號\s*[:：]\s*([0-9A-Za-z]{8,})/)||[])[1]||"";
+  return {nature:m[1].replace(/\s/g,""),cat,no};
+}
+function kindOfCat(cat){ return /詐欺/.test(cat)?"f":/竊盜/.test(cat)?"t":"g"; }
+
+/* ---------- 歸檔分頁（原 filing.html）：歸檔時讀 PDF 並計入今日輸入數 ---------- */
+(function(){
+const $ = id => document.getElementById(id);
+const ENTRY = {g:["e1","e2"], f:["e3","e4"], t:["e5","e6"]};
+const ENTRY_LABEL = {e1:"全般發破",e2:"全般破獲",e3:"詐欺發破",e4:"詐欺破獲",e5:"竊盜發破",e6:"竊盜破獲"};
+const KIND_LABEL = {g:"全般",f:"詐欺",t:"竊盜",x:"不計"};
+const PDFJS = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+let root = null, queue = [], busy = false, deferRefresh = false;
+const active = () => getComputedStyle($("pane-filing")).display !== "none";
+
+function log(text, isError){
+  const li = document.createElement("li");
+  li.textContent = text;
+  if (isError) li.className = "fl-err";
+  $("fl-log").prepend(li);
+}
+
+// 記住上次選的資料夾
+function store(mode, action){
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("filing-tool", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("s");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const req = action(open.result.transaction("s", mode).objectStore("s"));
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    };
+  });
+}
+
+function split(name){
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
+}
+function finalName(item){
+  const typed = (item.rename || "").trim();
+  return typed ? typed + split(item.name)[1] : item.name;
+}
+
+/* ----- 讀 PDF 文字 ----- */
+let pdfJs = null;
+function loadPdfJs(){
+  return pdfJs ||= new Promise((resolve, reject) => {
+    if (window.pdfjsLib) return resolve(window.pdfjsLib);
+    const s = document.createElement("script");
+    s.src = PDFJS + "pdf.min.js";
+    s.onload = () => { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + "pdf.worker.min.js"; resolve(window.pdfjsLib); };
+    s.onerror = () => { pdfJs = null; s.remove(); reject(new Error("PDF 讀取元件載入失敗，請確認網路")); };
+    document.head.append(s);
+  });
+}
+
+// 每個檔案只讀一次：結果存在 item.info，並預設好案類與發破／破獲
+function ensureInfo(item){
+  return item.infoP ||= (async () => {
+    await Promise.resolve();
+    if (item.kind === undefined) item.kind = "x";
+    if (item.nature === undefined) item.nature = "發破";
+    if (split(item.name)[1].toLowerCase() !== ".pdf"){
+      item.info = {state:"none", why:"不是 PDF"};
+    } else {
+      try {
+        const lib = await loadPdfJs();
+        const file = item.handle ? await item.handle.getFile() : item.file;
+        const doc = await lib.getDocument({data: new Uint8Array(await file.arrayBuffer())}).promise;
+        let text = "", got = null;
+        for (let p = 1; p <= Math.min(2, doc.numPages) && !got; p++){
+          const c = await (await doc.getPage(p)).getTextContent();
+          text += " " + c.items.map(i => i.str + (i.hasEOL ? " " : "")).join(" ");
+          got = parseNoticeText(text);
+        }
+        if (doc.destroy) doc.destroy();
+        if (got){
+          item.info = {state:"ok", ...got};
+          if (!item.touched){ item.kind = kindOfCat(got.cat); item.nature = got.nature; }
+        } else {
+          item.info = {state:"none", why: text.trim() ? "找不到案件別／案類" : "沒有文字（掃描檔）"};
+        }
+      } catch (e) {
+        item.info = {state:"none", why:e.message};
+      }
+    }
+    softRefresh();
+  })();
+}
+
+/* ----- 計入輸入數 ----- */
+const counted = () => (S.counted ||= []);
+function plan(items){
+  const seen = new Set(counted()), out = {rows:{}, n:0, dup:0, skip:0, wait:0, list:[]};
+  for (const it of items){
+    if (it.counted) continue;
+    if (!it.info){ out.wait++; continue; }
+    if (!it.kind || it.kind === "x"){ out.skip++; continue; }
+    const key = it.info.no || "";
+    if (key && seen.has(key)){ out.dup++; continue; }
+    if (key) seen.add(key);
+    const e = ENTRY[it.kind][it.nature === "破獲" ? 1 : 0];
+    out.rows[e] = (out.rows[e] || 0) + 1;
+    out.n++;
+    out.list.push({it, e, key});
+  }
+  return out;
+}
+function describe(rows){
+  return Object.keys(ENTRY_LABEL).filter(e => rows[e]).map(e => `${ENTRY_LABEL[e]} ${rows[e]}`).join("、");
+}
+function countItems(items){
+  const p = plan(items);
+  for (const {it, e, key} of p.list){
+    S.entry[e] = (+S.entry[e] || 0) + 1;
+    if (key) counted().push(key);
+    it.counted = true;
+  }
+  if (S.counted && S.counted.length > 300) S.counted = S.counted.slice(-300);
+  items.forEach(it => { if (it.info && it.info.no && !it.counted && counted().includes(it.info.no)) it.counted = true; });
+  if (p.n){ save(); renderInputs(); renderResults(); }
+  return p;
+}
+function reportCount(p, wasArchived){
+  if (p.n) log(`已計入今日輸入數：${describe(p.rows)}（共 ${p.n} 件）`);
+  if (p.dup) log(`${p.dup} 件今日已計入過，沒有重複計算`);
+  if (p.skip) log(`${p.skip} 件沒有計入輸入數（讀不出案類或選了「不計」）${wasArchived ? "，歸檔照常" : ""}`, true);
+}
+
+/* ----- 清單 ----- */
+function updateSum(){
+  const batch = queue.filter(i => i.checked), box = $("fl-sum");
+  box.hidden = !batch.length;
+  if (!batch.length) return;
+  const p = plan(batch), parts = [];
+  parts.push(p.n ? `歸檔後將計入輸入數：${describe(p.rows)}（共 ${p.n} 件）` : "歸檔後不會計入輸入數");
+  if (p.dup) parts.push(`已計入過 ${p.dup}`);
+  if (p.skip) parts.push(`不計 ${p.skip}`);
+  if (p.wait) parts.push(`讀取中 ${p.wait}`);
+  box.textContent = parts.join("　｜　");
+  box.className = "check" + (p.skip ? " diff" : p.n ? " good" : "");
+}
+function updateButtons(){
+  const ready = !busy && queue.some(i => i.checked);
+  document.querySelectorAll("#fl-units button").forEach(b => b.disabled = !ready);
+  $("fl-countonly").disabled = !ready;
+  updateSum();
+}
+function mkSelect(opts, value, onchange){
+  const s = document.createElement("select");
+  s.className = "fl-sel";
+  for (const [v, t] of opts){ const o = document.createElement("option"); o.value = v; o.textContent = t; s.append(o); }
+  s.value = value;
+  s.onchange = () => onchange(s.value);
+  return s;
+}
+function refresh(){
+  queue.forEach(i => { if (i.checked && !i.infoP) ensureInfo(i); });
+  $("fl-queue").replaceChildren(...queue.map(item => {
+    const li = document.createElement("li"), box = document.createElement("input"), text = document.createElement("input");
+    const [base, ext] = split(item.name);
+    box.type = "checkbox";
+    box.checked = item.checked;
+    box.onchange = () => { item.checked = box.checked; if (item.checked && !item.infoP) ensureInfo(item); updateButtons(); };
+    text.className = "fl-rename";
+    text.value = item.rename ?? base;
+    text.title = `原檔名：${item.name}`;
+    text.onfocus = () => text.select();
+    text.onblur = () => { if (deferRefresh){ deferRefresh = false; refresh(); } };
+    text.oninput = () => {
+      item.rename = text.value; item.checked = box.checked = true;
+      if (!item.infoP) ensureInfo(item);
+      updateButtons();
+    };
+    box.disabled = text.disabled = busy;
+    li.append(box, " ", text, ` ${ext} `);
+    if (item.infoP){
+      const tag = document.createElement("span");
+      tag.className = "meta";
+      if (!item.info) tag.textContent = "讀取中…";
+      else if (item.info.state === "ok") tag.textContent = `案類：${item.info.cat}`;
+      else { tag.textContent = `未判讀（${item.info.why}）`; tag.className = "fl-err"; }
+      li.append(tag, " ");
+      if (item.info){
+        li.append(
+          mkSelect(Object.entries(KIND_LABEL), item.kind, v => { item.kind = v; item.touched = true; updateSum(); }),
+          mkSelect([["發破","發破"],["破獲","破獲"]], item.nature, v => { item.nature = v; item.touched = true; updateSum(); })
+        );
+        const note = document.createElement("span");
+        note.className = "meta";
+        if (item.counted) note.textContent = " ✓已計入";
+        else if (item.info.no && counted().includes(item.info.no)) note.textContent = " 今日已計入過";
+        if (note.textContent) li.append(note);
+      }
+    }
+    return li;
+  }));
+  $("fl-clear").hidden = $("fl-countonly").hidden = !queue.length;
+  updateButtons();
+}
+// 正在打字改名時先不重畫，避免中斷輸入
+function softRefresh(){
+  if (document.activeElement?.className === "fl-rename"){ deferRefresh = true; return; }
+  refresh();
+}
+
+async function useRoot(handle){
+  const names = [];
+  for await (const entry of handle.values()){
+    if (entry.kind === "directory") names.push(entry.name);
+  }
+  names.sort((a, b) => a.localeCompare(b, "zh-Hant"));
+  root = handle;
+  $("fl-rootName").textContent = `目前：${handle.name}（${names.length} 個單位）`;
+  $("fl-units").replaceChildren(...names.map(name => {
+    const b = document.createElement("button");
+    b.textContent = name;
+    b.onclick = () => archive(name);
+    return b;
+  }));
+  if (!names.length) log("這個資料夾裡沒有任何單位資料夾", true);
+  refresh();
+}
+
+async function exists(dir, name){
+  try { await dir.getFileHandle(name); return true; }
+  catch (e) {
+    if (e.name === "NotFoundError") return false;
+    if (e.name === "TypeMismatchError") return true;
+    throw e;
+  }
+}
+async function freeName(dir, original){
+  const dot = original.lastIndexOf(".");
+  const ext = dot > 0 ? original.slice(dot) : "";
+  const base = (dot > 0 ? original.slice(0, dot) : original).replace(/\s*\(\d+\)$/, "");
+  let name = base + ext;
+  for (let n = 1; await exists(dir, name); n++) name = `${base}(${n})${ext}`;
+  return name;
+}
+async function removeOriginal(handle){
+  if (await handle.requestPermission({mode:"readwrite"}) !== "granted") throw new Error("未允許編輯原檔");
+  await handle.remove();
+}
+function logLeftover(text, handle){
+  log(text + " ", true);
+  const li = $("fl-log").firstChild, b = document.createElement("button");
+  b.textContent = "刪除原檔";
+  b.onclick = async () => {
+    try {
+      await removeOriginal(handle);
+      li.className = "";
+      li.textContent = `已刪除原檔：${handle.name}`;
+    } catch (e) {
+      log(`原檔刪不掉：${handle.name}（${e.message}）`, true);
+    }
+  };
+  li.append(b);
+}
+
+async function archive(unit){
+  if (busy) return;
+  busy = true;
+  refresh();
+  const batch = queue.filter(i => i.checked);
+  const saved = [], done = [], wantPrint = $("fl-withPrint").checked, wantCount = $("fl-withCount").checked;
+  try {
+    // 先趁按鈕剛按下時取得編輯權限
+    for (const item of batch){
+      if (item.handle) await item.handle.requestPermission({mode:"readwrite"}).catch(() => {});
+    }
+    if (wantPrint){
+      try { await loadPdfLib(); }
+      catch (e) { throw new Error(`${e.message}，檔案尚未移動。要先歸檔請取消「一併列印」`); }
+    }
+    if (wantCount) await Promise.all(batch.map(ensureInfo));
+    const dir = await root.getDirectoryHandle(unit);
+    for (const item of batch){
+      try {
+        if (item.handle && await exists(dir, item.name) &&
+            await item.handle.isSameEntry(await dir.getFileHandle(item.name))){
+          queue = queue.filter(i => i !== item);
+          log(`略過：${item.name} 已經在「${unit}」`, true);
+          continue;
+        }
+        const file = item.handle ? await item.handle.getFile() : item.file;
+        const name = await freeName(dir, finalName(item));
+        const target = await dir.getFileHandle(name, {create:true});
+        const writer = await target.createWritable();
+        await writer.write(file);
+        await writer.close();
+        // 確認寫入完整才刪原檔
+        if ((await target.getFile()).size !== file.size) throw new Error("存檔大小不符，原檔保留");
+        queue = queue.filter(i => i !== item);
+        done.push(item);
+        // 從存好的新檔列印，原檔移走也不影響
+        saved.push({file: await target.getFile(), name});
+        if (!item.handle){
+          log(`已複製（原檔保留）：${unit}／${name}`, true);
+          continue;
+        }
+        try {
+          await removeOriginal(item.handle);
+          log(`已移動：${unit}／${name}`);
+        } catch (e) {
+          logLeftover(`已存到 ${unit}／${name}，原檔還在`, item.handle);
+        }
+      } catch (e) {
+        log(`失敗：${item.name}（${e.message}）`, true);
+      }
+    }
+  } catch (e) {
+    log(`「${unit}」沒有完成：${e.message}`, true);
+  }
+  if (wantCount && done.length){
+    try { reportCount(countItems(done), true); }
+    catch (e) { log(`計入輸入數失敗：${e.message}`, true); }
+  }
+  if (wantPrint && saved.length) await printFiles(saved);
+  busy = false;
+  refresh();
+}
+
+// 只計入輸入數、不移動檔案
+$("fl-countonly").onclick = async () => {
+  if (busy) return;
+  busy = true; refresh();
+  const batch = queue.filter(i => i.checked);
+  try {
+    await Promise.all(batch.map(ensureInfo));
+    reportCount(countItems(batch), false);
+  } catch (e) {
+    log(`計入輸入數失敗：${e.message}`, true);
+  }
+  busy = false; refresh();
+};
+
+function add(items){
+  queue.push(...items.map(i => ({checked:true, ...i})));
+  refresh();
+}
+
+$("fl-pick").onclick = async () => {
+  if (busy) return;
+  if (!window.showDirectoryPicker) return log("這個瀏覽器不支援，請改用 Edge 或 Chrome", true);
+  try {
+    const handle = await showDirectoryPicker({mode:"readwrite"});
+    await useRoot(handle);
+    store("readwrite", s => s.put(handle, "root")).catch(() => {});
+  } catch (e) {
+    if (e.name !== "AbortError") log(`無法開啟資料夾：${e.message}`, true);
+  }
+};
+$("fl-drop").onclick = async () => {
+  if (!window.showOpenFilePicker) return log("這個瀏覽器不支援，請改用 Edge 或 Chrome", true);
+  try {
+    const handles = await showOpenFilePicker({multiple:true});
+    add(handles.map(h => ({name:h.name, handle:h})));
+  } catch (e) {
+    if (e.name !== "AbortError") log(`無法選取檔案：${e.message}`, true);
+  }
+};
+
+// 監看資料夾：每 2 秒比對一次
+let watched = null, before = new Set();
+const ignored = /^(~\$|\.)|^(desktop\.ini|thumbs\.db)$|\.(crdownload|partial|tmp|download|lnk|html)$/i;
+async function listFiles(dir){
+  const files = new Map();
+  for await (const entry of dir.values()){
+    if (entry.kind === "file" && !ignored.test(entry.name)) files.set(entry.name, entry);
+  }
+  return files;
+}
+async function scan(){
+  if (!watched || busy || !active() || document.activeElement?.className === "fl-rename") return;
+  const dir = watched;
+  let files;
+  try { files = await listFiles(dir); } catch (e) { return; }
+  if (busy || dir !== watched || document.activeElement?.className === "fl-rename") return;
+  // 消失過的檔名再出現時，視為新檔案
+  for (const name of before) if (!files.has(name)) before.delete(name);
+  const show = [...files.keys()].filter(n => $("fl-old").checked || !before.has(n));
+  const kept = queue.filter(i => !i.watched || show.includes(i.name));
+  const listed = new Set(kept.filter(i => i.watched).map(i => i.name));
+  const added = show.filter(n => !listed.has(n))
+    .map(n => ({name:n, handle:files.get(n), watched:true, checked:false}));
+  if (added.length || kept.length !== queue.length){
+    queue = kept.concat(added);
+    refresh();
+  }
+}
+async function startWatch(dir){
+  before = new Set((await listFiles(dir)).keys());
+  watched = dir;
+  queue = queue.filter(i => !i.watched);
+  $("fl-watchName").textContent = `監看中：${dir.name}`;
+  refresh();
+  await scan();
+}
+$("fl-watch").onclick = async () => {
+  if (busy) return;
+  if (!window.showDirectoryPicker) return log("這個瀏覽器不支援，請改用 Edge 或 Chrome", true);
+  try {
+    const dir = await showDirectoryPicker({id:"watch", mode:"readwrite", startIn:"downloads"});
+    await startWatch(dir);
+    store("readwrite", s => s.put(dir, "watch")).catch(() => {});
+  } catch (e) {
+    if (e.name !== "AbortError") log(`無法監看資料夾：${e.message}`, true);
+  }
+};
+try { $("fl-old").checked = localStorage.getItem("filing-old") === "1"; } catch (e) {}
+try { if (localStorage.getItem("filing-count") === "0") $("fl-withCount").checked = false; } catch (e) {}
+$("fl-old").onchange = () => {
+  try { localStorage.setItem("filing-old", $("fl-old").checked ? "1" : "0"); } catch (e) {}
+  scan();
+};
+$("fl-withCount").onchange = () => {
+  try { localStorage.setItem("filing-count", $("fl-withCount").checked ? "1" : "0"); } catch (e) {}
+};
+setInterval(scan, 2000);
+
+$("fl-clear").onclick = () => { if (!busy){ queue = []; refresh(); } };
+addEventListener("dragover", e => { if (!active()) return; e.preventDefault(); $("fl-drop").classList.add("over"); });
+addEventListener("dragleave", e => { if (!e.relatedTarget) $("fl-drop").classList.remove("over"); });
+addEventListener("drop", async e => {
+  if (!active()) return;
+  e.preventDefault();
+  $("fl-drop").classList.remove("over");
+  // 必須在任何 await 之前取出，否則拖曳資料會失效
+  const pending = [...e.dataTransfer.items].filter(i => i.kind === "file").map(i => ({
+    file: i.getAsFile(),
+    handle: i.getAsFileSystemHandle ? i.getAsFileSystemHandle().catch(() => null) : null
+  }));
+  const items = [];
+  for (const p of pending){
+    const handle = await p.handle;
+    if (handle && handle.kind !== "file") continue;
+    items.push({name:p.file.name, file:p.file, handle});
+  }
+  add(items);
+});
+
+// 沿用上次的資料夾：仍有權限就直接開啟，否則按一次按鈕授權
+async function restore(){
+  const saved = [];
+  for (const [key, open] of [["root", useRoot], ["watch", startWatch]]){
+    const handle = await store("readonly", s => s.get(key)).catch(() => null);
+    if (handle) saved.push({handle, open});
+  }
+  const pending = [];
+  for (const item of saved){
+    try {
+      if (await item.handle.queryPermission({mode:"readwrite"}) === "granted") await item.open(item.handle);
+      else pending.push(item);
+    } catch (e) {
+      log(`無法開啟上次的資料夾「${item.handle.name}」：${e.message}`, true);
+    }
+  }
+  if (!pending.length) return;
+  const b = document.createElement("button");
+  b.id = "fl-resume";
+  const label = () => b.textContent = `沿用上次的資料夾（${pending.map(i => i.handle.name).join("、")}）`;
+  label();
+  b.onclick = async () => {
+    while (pending.length){
+      const item = pending[0];
+      try {
+        if (await item.handle.requestPermission({mode:"readwrite"}) !== "granted") break;
+        await item.open(item.handle);
+      } catch (e) {
+        if (e.name !== "SecurityError") log(`無法開啟「${item.handle.name}」：${e.message}`, true);
+        break;
+      }
+      pending.shift();
+    }
+    if (pending.length) label(); else b.parentElement.remove();
+  };
+  const row = document.createElement("p");
+  row.style.margin = "0 0 10px";
+  row.append(b);
+  $("fl-pick").closest(".fl-row").before(row);
+}
+restore();
+
+// 列印：勾選的檔案併成一份 PDF 連續列印
+let pdfLib = null, printUrl = null;
+function loadPdfLib(){
+  return pdfLib ||= new Promise((resolve, reject) => {
+    if (window.PDFLib) return resolve(window.PDFLib);
+    const script = document.createElement("script");
+    script.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js";
+    script.onload = () => resolve(window.PDFLib);
+    script.onerror = () => { pdfLib = null; script.remove(); reject(new Error("列印元件載入失敗，請確認網路")); };
+    document.head.append(script);
+  });
+}
+async function addToPrint(doc, file, name){
+  const ext = split(name)[1].toLowerCase();
+  if (ext === ".pdf"){
+    const source = await PDFLib.PDFDocument.load(await file.arrayBuffer());
+    (await doc.copyPages(source, source.getPageIndices())).forEach(page => doc.addPage(page));
+  } else if ([".jpg", ".jpeg", ".png"].includes(ext)){
+    const bytes = await file.arrayBuffer();
+    const image = ext === ".png" ? await doc.embedPng(bytes) : await doc.embedJpg(bytes);
+    const [w, h] = image.width > image.height ? [841.89, 595.28] : [595.28, 841.89];
+    const size = image.scaleToFit(w - 40, h - 40);
+    doc.addPage([w, h]).drawImage(image, {x:(w - size.width) / 2, y:(h - size.height) / 2, ...size});
+  } else {
+    throw new Error("這種格式不能在網頁列印");
+  }
+}
+async function printFiles(files){
+  try {
+    const doc = await PDFLib.PDFDocument.create();
+    let count = 0;
+    for (const {file, name} of files){
+      try {
+        await addToPrint(doc, file, name);
+        count++;
+      } catch (e) {
+        log(`沒有印：${name}（${e.message}）`, true);
+      }
+    }
+    if (!count) return;
+    if (printUrl) URL.revokeObjectURL(printUrl);
+    printUrl = URL.createObjectURL(new Blob([await doc.save()], {type:"application/pdf"}));
+    const frame = $("fl-printFrame");
+    frame.onload = () => {
+      try { frame.contentWindow.focus(); frame.contentWindow.print(); }
+      catch (e) { showPrintLink(); }
+    };
+    frame.src = printUrl;
+    log(`已送出列印畫面：${count} 個檔案、${doc.getPageCount()} 頁`);
+    showPrintLink();
+  } catch (e) {
+    log(`列印失敗：${e.message}`, true);
+  }
+}
+// 列印視窗沒跳出來時的備用連結
+function showPrintLink(){
+  $("fl-printLink")?.closest("li").remove();
+  log("列印視窗沒跳出來的話：");
+  const a = document.createElement("a");
+  a.id = "fl-printLink";
+  a.href = printUrl;
+  a.target = "_blank";
+  a.textContent = "點這裡打開，再按 Ctrl+P";
+  $("fl-log").firstChild.append(a);
+}
 })();
 </script>
 <script type="module">
