@@ -419,7 +419,7 @@
       </div>
 
       <div class="grp" id="capBox" hidden>
-        <div class="field" id="fCat"><div class="lb"><span>案類（單子上的「觸犯法條」）</span><button id="catOcr" type="button" style="padding:2px 10px">自動讀取案類</button></div>
+        <div class="field" id="fCat"><div class="lb"><span>案類（「觸犯法條」或「主旨」）</span><button id="catOcr" type="button" style="padding:2px 10px">自動讀取案類</button></div>
           <input id="cat" type="text" spellcheck="false" autocomplete="off" list="catList"><datalist id="catList"></datalist>
           <div class="note" id="catNote"></div></div>
         <div class="field" id="fDoc">
@@ -508,7 +508,7 @@
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const KEY_R = "pdf-register-roster2", KEY_C = "pdf-register-cats";
-  const STN = { O1: "土城", P1: "廣福", Q1: "清水", M1: "金城", R1: "頂埔", "91": "交通分隊" };
+  const STN = { O1: "土城", P1: "廣福", Q1: "清水", M1: "金城", R1: "頂埔", S1: "日和", "91": "交通分隊" };
   const msg = $("#msg");
   let listCodes = null;   /* 重複比對區貼上的案件列表：{ has(code), n }；只用來提醒，不會改案號 */
   const notInList = (code) => !!(listCodes && code && !listCodes.has(code));
@@ -524,7 +524,7 @@
   /* ================= 純函式：案號、日期、文號 ================= */
   const DMAP = { O: "0", Q: "0", D: "0", I: "1", L: "1", A: "1", S: "5", B: "8", Z: "2", G: "6", T: "7" };
   const toDigit = (c) => (/\d/.test(c) ? c : DMAP[c] || c);
-  /* 規則：Z + 年(3) + 月(2) + 9 + AD1 + 派出所代號(O/P/Q/M/R + 1) + 末三碼（不會有 O） */
+  /* 規則：Z + 年(3) + 月(2) + 9 + AD1 + 派出所代號(O/P/Q/M/R/S + 1，或 91) + 末三碼（不會有 O） */
   function fixCode(raw) {
     const s = String(raw).toUpperCase().replace(/[^A-Z0-9]/g, "");
     let best = null;
@@ -539,8 +539,8 @@
       o += "AD";
       if (!/[1IL]/.test(t[9])) fl.push("分局代號第 3 碼不是 1");
       o += "1";
-      let st = t[10] === "0" ? "O" : t[10];
-      if (!/[OPQMR9]/.test(st)) fl.push("派出所代號不在 O/P/Q/M/R/91");
+      let st = t[10] === "0" ? "O" : t[10] === "5" ? "S" : t[10];
+      if (!/[OPQMRS9]/.test(st)) fl.push("派出所代號不在 O/P/Q/M/R/S/91");
       o += st;
       if (!/[1IL]/.test(t[11])) fl.push("派出所代號第 2 碼不是 1");
       o += "1";
@@ -583,14 +583,18 @@
     const y = +m[1] + 1911, mo = +m[2], d = +m[3];
     return d <= new Date(y, mo, 0).getDate() ? y + "/" + m[2] + "/" + m[3] : "";
   }
-  /* 從「觸犯法條」那一列讀出案類；讀不到就找內文的「依○○罪」 */
+  /* 從「觸犯法條」那一列讀出案類；沒有就讀「主旨：…所報，○○案」；再沒有就找內文的「依○○罪」 */
   function parseCat(text) {
-    const clean = (v) => String(v).replace(/[^\u4e00-\u9fff、，,]/g, "").replace(/[，,]/g, "、").replace(/^、+|、+$/g, "");
+    const clean = (v) => String(v).replace(/[（(〔\[【][^（()）〔〕\[\]【】]*[)）〕\]】]/g, "").replace(/[^\u4e00-\u9fff、，,]/g, "").replace(/[，,]/g, "、").replace(/^、+|、+$/g, "");
     const lines = String(text).split(/\n/).map((l) => l.replace(/\s+/g, ""));
     for (const l of lines) {
       const m = l.match(/觸犯?法條[|｜:：]*(.*)$/) || l.match(/犯法條[|｜:：]*(.*)$/);
       if (m) { const v = clean(m[1]); if (v.length >= 2) return v; }
     }
+    /* 主旨的寫法：「…簡士凱所報，詐欺(自94.4.1啟用)案。」，括號裡的啟用日期要先拿掉 */
+    const all = lines.join("").replace(/自\d{2,3}[^案]{0,10}?啟用/g, "").replace(/[（(〔\[【][^（()）〔〕\[\]【】]{0,30}[)）〕\]】]/g, "").replace(/[（()）〔〕\[\]【】|｜]/g, "");
+    const m1 = all.match(/主[旨皆].{0,40}?(?:所報|所涉|報稱|報案)[,，、.．。:：]*([\u4e00-\u9fff、]{2,20}?)案/) || all.match(/所報[,，、.．。:：]*([\u4e00-\u9fff、]{2,20}?)案/);
+    if (m1) { const v = clean(m1[1].replace(/^.*涉嫌/, "")); if (v.length >= 2) return v; }
     const m2 = lines.join("").match(/依([\u4e00-\u9fff、]{2,24}?)罪/);
     return m2 ? clean(m2[1]) : "";
   }
@@ -912,11 +916,11 @@
     return chiWorker;
   }
   /* 讀單子上方的標題：刑案呈報單（有犯嫌）／陳報單，以及「○○派出所」 */
-  const STN_LETTER = { 土城: "O", 廣福: "P", 清水: "Q", 金城: "M", 頂埔: "R", 交通: "9" };
+  const STN_LETTER = { 土城: "O", 廣福: "P", 清水: "Q", 金城: "M", 頂埔: "R", 日和: "S", 交通: "9" };
   /* 標題的派出所只能用來修正「長得像」的代號（O／P／Q／R／9 之間）或不合法的字；案號上已經讀到另一個合法代號（例如 M）時，
      不能被標題蓋掉（土城／金城這類字也容易讀錯），改成提醒核對 */
   const stnClose = (a, b) => a === b || "OPQR9".includes(a) && "OPQR9".includes(b);
-  const stnMayFix = (old, ttl) => stnClose(old, ttl) || !"OPQMR9".includes(old);
+  const stnMayFix = (old, ttl) => stnClose(old, ttl) || !"OPQMRS9".includes(old);
   async function ocrHeader(full) {
     const w = await ensureChi();
     const band = cropC(full, 0.05, 0.02, 0.97, 0.45, 1);  /* 含呈報單的「查獲地點（○○派出所）」 */
@@ -934,15 +938,19 @@
     const w = await ensureChi();
     await w.setParameters({ tessedit_pageseg_mode: "6" });
     const band = cropC(full, 0.05, 0.30, 0.60, 0.72, 1);
-    const r = await w.recognize(band);
-    return parseCat(r.data.text || "");
+    const t1 = String((await w.recognize(band)).data.text || "");
+    if (/犯法條/.test(t1.replace(/\s+/g, ""))) { const c = parseCat(t1); if (c) return c; }
+    /* 陳報單沒有「觸犯法條」列，案類寫在上方的「主旨」 */
+    const top = cropC(full, 0.05, 0.14, 0.97, 0.40, 1);
+    const t2 = String((await w.recognize(top)).data.text || "");
+    return parseCat(t2 + "\n" + t1);
   }
   async function runCat(r) {
     $("#catNote").textContent = "辨識中…（第一次要下載中文資料）";
     try {
       const full = cleanPage(await renderFull(r)), c = await ocrCat(full);
       full.width = full.height = 1;
-      if (!r.touched.cat) { if (c) { r.cat = c; r.catFlag = "自動辨識，請核對"; } else r.catFlag = "沒讀到，請照單子上的「觸犯法條」輸入"; }
+      if (!r.touched.cat) { if (c) { r.cat = c; r.catFlag = "自動辨識，請核對"; } else r.catFlag = "沒讀到，請照單子上的「主旨」或「觸犯法條」輸入"; }
     } catch (e) { r.catFlag = "無法辨識（" + (e && e.message ? e.message : e) + "），請手動輸入"; }
     if (pages[cur] === r) renderForm(); else renderTable();
   }
@@ -990,14 +998,15 @@
         }
       } catch (e) { /* 中文辨識失敗時維持原判斷 */ }
     }
-    if ((rec.type === "cap" || rec.type === "xfer") && worker && !rec.touched.cat) {
-      try { const c = await ocrCat(full); if (c) { rec.cat = c; rec.catFlag = "自動辨識，請核對"; } else rec.catFlag = "沒讀到，請照單子上的「觸犯法條」輸入"; }
-      catch (e) { rec.catFlag = "無法辨識中文（" + (e && e.message ? e.message : e) + "），請手動輸入"; }
-    }
     if (aiReady()) {   /* AI 補讀：只填沒被你手動改過的欄位，並與本機辨識比對 */
       try { applyAi(rec, await aiRead(rec, full, st0, bt0)); aiStat.ok++; }
       catch (e) { aiFail(rec, e); }
       aiUi();
+    }
+    /* 案類放在 AI 之後：AI 才判斷出是移轉的單子，也會在本機補讀案類 */
+    if ((rec.type === "cap" || rec.type === "xfer") && worker && !rec.touched.cat && !rec.cat) {
+      try { const c = await ocrCat(full); if (c) { rec.cat = c; rec.catFlag = "自動辨識，請核對"; } else rec.catFlag = "沒讀到，請照單子上的「主旨」或「觸犯法條」輸入"; }
+      catch (e) { rec.catFlag = "無法辨識中文（" + (e && e.message ? e.message : e) + "），請手動輸入"; }
     }
     applyDate(rec, "");
     rec.status = "ok";
@@ -1236,8 +1245,8 @@
       (hint ? "\n\n【使用者提示】使用者已親自看過「右下邊緣」那張圖上手寫承辦人的地方，確認寫的字是「" + hint + "」。請以此為準：who_raw 就填「" + hint + "」，並從名單中選出名字含有這些字、最符合的人；若名單裡有多位都符合，who 回空字串，改在 who_candidates 列出可能的人。其他欄位照常自己判斷。" : "") +
       "\n\n請讀出下列欄位，只回傳一個 JSON 物件，不要任何其他文字。看不清楚或沒有的欄位回空字串，不要猜、不要編造。\n{\n" +
       ' "type": "occ、cap、xfer 其中之一，看不出來回空字串。occ＝標題為「陳報單」（發生案件）；cap＝標題為「刑案呈報單」（破獲案件，有嫌疑人）；xfer＝這份要移轉給其他分局（便條紙寫「移轉○○分局」，或單子上任何地方的手寫字寫明要送至、轉往某分局或派出所，例如「至三峽派出所」；有的話 transfer_to 一定要填）",\n' +
-      ' "station_name": "標題或「查獲地點」裡的「○○派出所／分隊」，只回兩個字，例如 土城、廣福、清水、金城、頂埔、交通",\n' +
-      ' "code": "E化案號，共 15 碼英數字，位於頁面上緣。格式：Z + 民國年3碼 + 月份2碼 + 9 + AD1 + 派出所代號2碼（O1、P1、Q1、M1、R1 或 91）+ 末3碼（全是數字）。請逐字照抄，字母 O 與數字 0、字母 I 與數字 1 請依這個格式判斷",\n' +
+      ' "station_name": "標題或「查獲地點」裡的「○○派出所／分隊」，只回兩個字，例如 土城、廣福、清水、金城、頂埔、日和、交通",\n' +
+      ' "code": "E化案號，共 15 碼英數字，位於頁面上緣。格式：Z + 民國年3碼 + 月份2碼 + 9 + AD1 + 派出所代號2碼（O1、P1、Q1、M1、R1、S1 或 91）+ 末3碼（全是數字）。請逐字照抄，字母 O 與數字 0、字母 I 與數字 1 請依這個格式判斷",\n' +
       ' "code_box": "那 15 碼 E化案號本身在「頁面上緣右側」那張圖裡的位置，格式 [ymin, xmin, ymax, xmax]，座標是 0 到 1000 的整數；請緊貼這串英數字，不要包含「案號」標籤、標題或其他欄位的字；看不到回空陣列",\n' +
       ' "who": "「右下邊緣」那張圖上手寫的承辦人（可能只寫姓名中的一兩個字，或是簽名）。請從這份名單選出最像的一位，回名單上的全名，無法確定就回空字串。名單：' + roster.join("、") + '。即使是 xfer，這欄也是填手寫的承辦人姓名；若那裡寫的是分局名稱而不是人名，就回空字串",\n' +
       ' "who_box": "手寫承辦人姓名（或簽名）在「右下邊緣」那張圖裡的位置，格式 [ymin, xmin, ymax, xmax]，座標 0 到 1000 的整數；只框住手寫的字本身，不要包含其他印刷文字、條碼或空白；看不到回空陣列",\n' +
@@ -1248,9 +1257,9 @@
       ' "sticky_who_raw": "便條紙上實際看到的字，照抄",\n' +
       ' "sticky_candidates": [],\n' +
       ' "sticky_transfer": "便條紙上若寫著要「移轉」給某分局（例如「移轉○○分局」），只回分局名稱、不含「分局」二字（例如「板橋」），優先從文末的「分局名單」選；名單裡沒有的分局就照抄你看到的字；沒有這類字樣回空字串。這種情況下 sticky_who 請回空字串（分局名稱不是人名）",\n' +
-      ' "transfer_to": "整頁上任何地方（便條紙、「檢附」上方那行手寫字、右下邊緣等）寫明這件要移轉、送至、轉往其他分局的地方，例如「天單一案至三峽派出所，接收人：許○○」就是三峽（三峽在「分局名單」裡，算其他分局，即使手寫成「○○派出所」）；只回分局名稱、不含「分局」「派出所」字樣，優先從文末的「分局名單」選；完全沒有這類字樣回空字串。注意：若是送到本分局（土城分局）轄內的派出所（頂埔、廣福、清水、金城、土城、交通分隊）叫轄內單一，不是移轉給其他分局，這時 transfer_to 回空字串、把派出所名稱填在 local_to。這和承辦人姓名是兩回事",\n' +
-      ' "local_to": "轄內單一：送到本分局轄內某派出所（頂埔、廣福、清水、金城、土城、交通分隊）時，只回該派出所名稱（不含「派出所」「所」字樣）；否則回空字串",\n' +
-      ' "cat": "只有 cap 或 xfer 才填：單子上「觸犯法條」那一列的文字，逐字照抄，不要增減",\n' +
+      ' "transfer_to": "整頁上任何地方（便條紙、「檢附」上方那行手寫字、右下邊緣等）寫明這件要移轉、送至、轉往其他分局的地方，例如「天單一案至三峽派出所，接收人：許○○」就是三峽（三峽在「分局名單」裡，算其他分局，即使手寫成「○○派出所」）；只回分局名稱、不含「分局」「派出所」字樣，優先從文末的「分局名單」選；完全沒有這類字樣回空字串。注意：若是送到本分局（土城分局）轄內的派出所（頂埔、廣福、清水、金城、土城、日和、交通分隊）叫轄內單一，不是移轉給其他分局，這時 transfer_to 回空字串、把派出所名稱填在 local_to。這和承辦人姓名是兩回事",\n' +
+      ' "local_to": "轄內單一：送到本分局轄內某派出所（頂埔、廣福、清水、金城、土城、日和、交通分隊）時，只回該派出所名稱（不含「派出所」「所」字樣）；否則回空字串",\n' +
+      ' "cat": "只有 cap 或 xfer 才填：單子上「觸犯法條」那一列的文字，逐字照抄，不要增減。陳報單沒有這一列時，改填「主旨」裡「所報，」和「案」之間的案類，例如主旨「…所報，詐欺(自94.4.1啟用)案」就填 詐欺（括號內容不要）",\n' +
       ' "doc_no": "收文條碼下方的數字。格式：民國年3碼（11 開頭）+ 7 碼流水號，共 10 位數字",\n' +
       ' "date": "收文貼紙上的日期，民國年/月/日，例如 115/11/17",\n' +
       ' "note": "哪個欄位看不清楚、哪裡讓你不確定，簡短說明；沒有就空字串"\n}' +
