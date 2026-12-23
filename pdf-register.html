@@ -1604,7 +1604,12 @@
   const KEY_CLOUD = "pdf-register-cloud";
   const srcFiles = [];   /* { file, name, ym: "2026-12", state: wait|busy|ok|exists|err, msg } */
   let cloudBusy = false;
-  const cloud = (() => { try { const o = JSON.parse(lsGet(KEY_CLOUD) || "{}"); return { url: String(o.url || ""), token: String(o.token || "") }; } catch (e) { return { url: "", token: "" }; } })();
+  /* 雲端上傳的預設網址與密碼：填在這兩個引號裡，就不用每次重新設定（密碼會以明文留在檔案裡，不要把這個檔案傳給別人） */
+  const CLOUD_DEFAULT = {
+    url: "https://script.google.com/macros/s/AKfycbzVnWzurApmZB2ZJDcKwZsoDUvWaLtVoftwkgVd5osr1uxYPybQtP2FCcW2f5q7DAQ/exec",
+    token: "Ee@@@02910"
+  };
+  const cloud = (() => { try { const o = JSON.parse(lsGet(KEY_CLOUD) || "{}"); return { url: String(o.url || CLOUD_DEFAULT.url), token: String(o.token || CLOUD_DEFAULT.token) }; } catch (e) { return { url: CLOUD_DEFAULT.url, token: CLOUD_DEFAULT.token }; } })();
   const ymOf = (name) => { const d = fileDate(name); return d ? d.slice(0, 4) + "-" + d.slice(5, 7) : ""; };
   const ymOk = (s) => /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
   const cloudUrlOk = () => /^https:\/\/script\.google\.com\/.+\/exec/.test(cloud.url);
