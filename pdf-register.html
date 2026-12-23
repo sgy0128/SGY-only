@@ -511,7 +511,7 @@
   const STN = { O1: "土城", P1: "廣福", Q1: "清水", M1: "金城", R1: "頂埔", S1: "日和", "91": "交通分隊" };
   const msg = $("#msg");
   let listCodes = null;   /* 重複比對區貼上的案件列表：{ has(code), n }；只用來提醒，不會改案號 */
-  const notInList = (code) => !!(listCodes && code && !listCodes.has(code));
+  const notInList = (code, occ) => !!(listCodes && code && !listCodes.has(code) && !(occ && listCodes.has(occ)));   /* 發生案號對得上也算在列表內 */
   function show(t, k) { msg.textContent = t; msg.className = "show" + (k ? " " + k : ""); }
   function hide() { msg.className = ""; }
   function tick() { return new Promise((r) => setTimeout(r, 0)); }
@@ -1604,11 +1604,7 @@
   const KEY_CLOUD = "pdf-register-cloud";
   const srcFiles = [];   /* { file, name, ym: "2026-12", state: wait|busy|ok|exists|err, msg } */
   let cloudBusy = false;
-  const CLOUD_DEFAULT = {
-  url: "https://script.google.com/macros/s/AKfycbzVnWzurApmZB2ZJDcKwZsoDUvWaLtVoftwkgVd5osr1uxYPybQtP2FCcW2f5q7DAQ/exec",
-  token: "Ee@@@02910"
-};
-const cloud = (() => { try { const o = JSON.parse(lsGet(KEY_CLOUD) || "{}"); return { url: String(o.url || CLOUD_DEFAULT.url), token: String(o.token || CLOUD_DEFAULT.token) }; } catch (e) { return { url: CLOUD_DEFAULT.url, token: CLOUD_DEFAULT.token }; } })();
+  const cloud = (() => { try { const o = JSON.parse(lsGet(KEY_CLOUD) || "{}"); return { url: String(o.url || ""), token: String(o.token || "") }; } catch (e) { return { url: "", token: "" }; } })();
   const ymOf = (name) => { const d = fileDate(name); return d ? d.slice(0, 4) + "-" + d.slice(5, 7) : ""; };
   const ymOk = (s) => /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
   const cloudUrlOk = () => /^https:\/\/script\.google\.com\/.+\/exec/.test(cloud.url);
@@ -1863,7 +1859,7 @@ function findMonthFolder(y, m) {
     F.code.value = r.code; setImg($("#codeImg"), r.codeImg);
     const stn = r.code.length === 15 ? STN[r.code.slice(10, 12)] : ""; $("#codeStn").textContent = stn ? stn + "派出所" : "";
     const fl = r.codeFlags || []; $("#fCode").classList.toggle("uncertain", fl.length > 0 || (r.status === "ok" && !r.code) || !!(r.aiFilled && r.aiFilled.code));
-    const nlw = notInList(r.code);
+    const nlw = notInList(r.code, r.occNo);
     $("#codeNote").textContent = (fl.length ? "請對照上方圖片核對：" + fl.join("、") : r.code ? (r.codeSoft || (r.imported ? "" : "已依案號規則校正。")) : "") + (nlw ? "　⚠ 這個案號不在你貼的案件列表中，請再對照原件確認。" : "");
     if (nlw) $("#fCode").classList.add("uncertain");
     F.who.value = r.who; setImg($("#stripImg"), r.showFull && r.stripFull ? r.stripFull : r.strip);
@@ -1950,7 +1946,7 @@ function findMonthFolder(y, m) {
       const v = derive(r), cap = r.type === "cap" || r.type === "xfer";
       const need = [!v[0], !v[1], false, false, !v[4], cap && !v[5], cap && !v[6], !v[7]];
       const mm = r.skip ? 0 : need.filter(Boolean).length; miss += mm;
-      const nl = !r.skip && notInList(v[1]); if (nl) lnMiss++;
+      const nl = !r.skip && notInList(v[1], v[2]); if (nl) lnMiss++;
       const td = (j, t) => '<td class="' + (!r.skip && need[j] ? "miss" : "") + (j === 1 && nl ? " nolist" : "") + '"' + (j === 1 && nl ? ' title="這個案號不在你貼的案件列表中"' : "") + '>' + (esc(t || "") || (!r.skip && need[j] ? "缺" : "")) + (j === 1 && nl ? " ⚠不在列表" : "") + "</td>";
       const unc = (r.codeFlags && r.codeFlags.length) || r.dateFlag || r.docFlag || r.catFlag || r.aiFlag;
       return '<tr data-i="' + i + '" class="' + (i === cur ? "cur " : "") + (r.skip ? "skip" : "") + '"><td>' + (i + 1) + "</td><td>" + esc(r.src) + (r.status === "ok" ? "" : r.status === "busy" ? "（辨識中）" : r.status === "err" ? "（失敗）" : "（等待）") + (unc ? " ⚠" : "") + "</td><td>" + (r.type === "xfer" ? "移轉" : cap ? "破獲" : "發生") + "</td>" +
@@ -2200,7 +2196,7 @@ function findMonthFolder(y, m) {
     if (opt.sym) s = s.replace(/[-_.\/\\,:;'"()\[\]‐-―−－ー]/g, "");
     return s;
   }
-  const rowKeys = (S, row) => Array.from(new Set((S.col === "all" ? row : [row[S.col]]).map((v) => norm(v == null ? "" : v)).filter(Boolean)));
+  const rowKeys = (S, row) => Array.from(new Set((S.col === "all" ? row : S.live && S.col === 1 ? [row[1], row[2]] : [row[S.col]]).map((v) => norm(v == null ? "" : v)).filter(Boolean)));
   function buildMap(S) {
     const m = new Map();
     S.rows.forEach((row, i) => { if (i < start(S)) return; rowKeys(S, row).forEach((key) => { if (!m.has(key)) m.set(key, []); m.get(key).push(i); }); });
@@ -2277,7 +2273,7 @@ function findMonthFolder(y, m) {
     ["a", "b"].forEach((k) => {
       const S = side[k], w = S.rows.length ? S.rows[0].length : 0;
       const nm = S.col === "all" ? "所有欄位" : S.rows.length && S.rows[0][S.col] !== undefined ? "第 " + (S.col + 1) + " 欄" + (S.header && S.rows[0][S.col] ? "「" + S.rows[0][S.col] + "」" : "") : "";
-      $("#" + k + "Sum").textContent = k === "a" ? "只比對 " + (S.col === 1 ? "E化案號" : nm || "E化案號") + "（點此可改）" : S.noId ? "看不出案號在哪一欄，請點這裡自己選" : "只比對案號" + (S.userCol ? "（" + nm + "）" : "（自動判斷：" + nm + "）") + "，點此可改";
+      $("#" + k + "Sum").textContent = k === "a" ? "只比對 " + (S.col === 1 ? "E化案號與發生案號" : nm || "E化案號") + "（點此可改）" : S.noId ? "看不出案號在哪一欄，請點這裡自己選" : "只比對案號" + (S.userCol ? "（" + nm + "）" : "（自動判斷：" + nm + "）") + "，點此可改";
       if (k === "b") $("#bAdv").open = $("#bAdv").open || (S.noId && !!S.rows.length);
       $("#" + k + "Info").textContent = !S.rows.length ? (S.live ? "上面還沒有登記資料。" : "") : S.live ? "已帶入 " + (S.rows.length - 1) + " 列。" :
         "已讀入 " + S.rows.length + " 列、" + w + " 欄。" + (S.noId ? "看不出哪一欄是案號，請自己選。" : S.userCol ? "" : "已自動判斷案號欄，不對的話請自己改。");
@@ -2462,8 +2458,8 @@ function findMonthFolder(y, m) {
     function pageMap() {
       const m = new Map();
       pages.forEach((r, i) => {
-        if (r.skip || !r.code) return; const k = norm(r.code); if (!m.has(k)) m.set(k, []);
-        m.get(k).push(r.type === "xfer" ? { act: r.who || "", who: r.who || "（未填）", extra: "管轄：" + (r.realWho || "？"), src: "本頁第 " + (i + 1) + " 頁", kind: "xfer" } : { act: r.sticky && r.realWho ? r.realWho : r.who || "", who: r.who || "（未填）", extra: r.sticky && r.realWho ? "實際：" + r.realWho : "", src: "本頁第 " + (i + 1) + " 頁" });
+        if (r.skip || !r.code) return; const ks = [norm(r.code)]; if (r.occNo && norm(r.occNo) !== ks[0]) ks.push(norm(r.occNo)); ks.forEach((k) => { if (!m.has(k)) m.set(k, []);
+        m.get(k).push(r.type === "xfer" ? { act: r.who || "", who: r.who || "（未填）", extra: "管轄：" + (r.realWho || "？"), src: "本頁第 " + (i + 1) + " 頁", kind: "xfer" } : { act: r.sticky && r.realWho ? r.realWho : r.who || "", who: r.who || "（未填）", extra: r.sticky && r.realWho ? "實際：" + r.realWho : "", src: "本頁第 " + (i + 1) + " 頁" }); });
       });
       return m;
     }
