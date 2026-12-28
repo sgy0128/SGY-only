@@ -441,6 +441,24 @@ function renderTable(){
   dl('officers',rows.filter(r=>r.tab==='received'||r.tab==='pending').map(r=>r.officer));
   dl('statuses',rows.filter(r=>r.tab==='moved').map(r=>r.status));
 }
+/* 承辦人：打第一個字就自動補全名（同姓取出現次數最多的），補上的部分呈反白，繼續打字即可覆蓋 */
+function fillOfficer(i){
+  const v=i.value;if(!v||i.selectionStart!==v.length)return;
+  const n=new Map();rows.forEach(r=>{const o=r.officer;if(o)n.set(o,(n.get(o)||0)+1)});
+  if(n.has(v))return;
+  const hit=[...n].filter(([o])=>o.startsWith(v)).sort((a,b)=>b[1]-a[1])[0];
+  if(!hit)return;
+  i.value=hit[0];i.setSelectionRange(v.length,hit[0].length);
+}
+tbody.addEventListener('input',e=>{if(e.target.dataset.k==='officer'&&!e.isComposing&&!/^delete/.test(e.inputType||''))fillOfficer(e.target)});
+tbody.addEventListener('compositionend',e=>{if(e.target.dataset.k==='officer')fillOfficer(e.target)});
+/* 打名字中間或最後的字：離開欄位或按 Enter 時補成全名 */
+tbody.addEventListener('change',e=>{
+  const i=e.target,v=i.value.trim();if(i.dataset.k!=='officer'||v.length!==1)return;
+  const n=new Map();rows.forEach(r=>{const o=r.officer;if(o&&o!==v&&o.includes(v))n.set(o,(n.get(o)||0)+1)});
+  const hit=[...n].sort((a,b)=>b[1]-a[1])[0];
+  if(hit)i.value=hit[0];
+});
 tbody.addEventListener('change',e=>{
   const i=e.target,tr=i.closest('tr');if(!tr)return;
   if(i.classList.contains('sel')){i.checked?sel.add(tr.dataset.id):sel.delete(tr.dataset.id);return}
