@@ -459,6 +459,15 @@ tbody.addEventListener('change',e=>{
   const hit=[...n].sort((a,b)=>b[1]-a[1])[0];
   if(hit)i.value=hit[0];
 });
+/* 案號、被害人：點一下就複製（已經在該欄位裡再點，是編輯，不重複複製） */
+let copyTarget=null;
+tbody.addEventListener('mousedown',e=>{const i=e.target;copyTarget=(i.dataset.k==='caseNo'||i.dataset.k==='victim')&&document.activeElement!==i?i:null});
+tbody.addEventListener('click',async e=>{
+  const i=e.target;if(i!==copyTarget)return;copyTarget=null;
+  const v=i.value.trim();if(!v)return;
+  try{await navigator.clipboard.writeText(v)}catch(_){i.select();if(!document.execCommand('copy'))return toast('複製失敗')}
+  toast('已複製：'+v);
+});
 tbody.addEventListener('change',e=>{
   const i=e.target,tr=i.closest('tr');if(!tr)return;
   if(i.classList.contains('sel')){i.checked?sel.add(tr.dataset.id):sel.delete(tr.dataset.id);return}
